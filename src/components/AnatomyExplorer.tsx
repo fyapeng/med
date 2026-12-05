@@ -37,6 +37,33 @@ const VIEW_TABS: Array<{ id: AnatomyView; label: string }> = [
   { id: 'brain', label: '脑与神经细部' },
 ];
 
+const PIN_LABELS: Record<string, string> = {
+  'brain-cns': '脑与脊髓',
+  'eye-vision': '眼与视觉',
+  'ent-oral': '耳鼻咽喉',
+  'limbic-mind': '情绪与睡眠',
+  'thyroid-endocrine': '甲状腺内分泌',
+  'lung-airway': '肺与气管',
+  'heart-vessels': '心脏大血管',
+  breast: '乳腺与胸壁',
+  'esophagus-stomach': '食管与胃',
+  'liver-biliary': '肝脏与胆道',
+  'pancreas-spleen': '胰腺与脾脏',
+  'intestine-appendix': '肠道与阑尾',
+  'kidney-urinary': '肾与泌尿',
+  'female-repro': '子宫与卵巢',
+  'male-repro': '前列腺生殖',
+  'muscle-bone': '骨骼与关节',
+  'heme-immune': '血液与免疫',
+  'skin-surface': '皮肤与体表',
+  'brain-frontal': '额叶皮质',
+  'brain-parietal-occipital': '顶枕叶脑膜',
+  'brain-temporal-hippocampus': '颞叶与海马',
+  'brain-diencephalon': '丘脑与下丘脑',
+  'brain-basal-ganglia': '基底核黑质',
+  'brain-cerebellum-stem': '小脑与脑干',
+};
+
 function computeDistributedSlots(
   items: Array<{ region: AnatomyRegion; pinX: number; pinY: number }>,
   side: 'left' | 'right'
@@ -339,12 +366,12 @@ export function AnatomyExplorer({
           </div>
 
           {/* Specimen Plate + Margin Callouts & Leader Lines */}
-          <div className="relative mt-2 flex-1 flex items-center justify-center py-2 sm:px-[120px] md:px-[132px]">
+          <div className="relative mt-2 flex-1 flex items-center justify-center py-2 sm:px-[104px] md:px-[112px]">
             <div
               className={`relative w-full ${
                 isBrain
-                  ? 'max-w-[330px] aspect-[431/365]'
-                  : 'max-w-[238px] aspect-[106/195]'
+                  ? 'max-w-[296px] aspect-[431/365]'
+                  : 'max-w-[234px] aspect-[106/195]'
               }`}
             >
               {svgError ? (
@@ -443,7 +470,7 @@ export function AnatomyExplorer({
                           : 'border-[var(--med-border)] bg-white/85 text-[var(--med-ink-soft)] hover:border-[var(--med-slate)] hover:text-[var(--med-ink)]'
                       }`}
                     >
-                      {c.region.name}
+                      {PIN_LABELS[c.region.id] || c.region.name}
                     </button>
                   );
                 })}
@@ -468,7 +495,7 @@ export function AnatomyExplorer({
                           : 'border-[var(--med-border)] bg-white/85 text-[var(--med-ink-soft)] hover:border-[var(--med-slate)] hover:text-[var(--med-ink)]'
                       }`}
                     >
-                      {c.region.name}
+                      {PIN_LABELS[c.region.id] || c.region.name}
                     </button>
                   );
                 })}
