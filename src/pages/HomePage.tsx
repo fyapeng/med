@@ -100,7 +100,7 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
 
   // Lazy-load fulltext index once user types a search query
   useEffect(() => {
-    if (terms.length === 0 || fulltext || loadingFulltext) return;
+    if (terms.length === 0 || fulltext) return;
     let alive = true;
     setLoadingFulltext(true);
     fetchFulltextIndex()
@@ -116,7 +116,7 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
     return () => {
       alive = false;
     };
-  }, [terms.length, fulltext, loadingFulltext]);
+  }, [terms.length, fulltext]);
 
   const results = useMemo<SearchResult[]>(() => {
     if (!catalog || terms.length === 0) return [];
