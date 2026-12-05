@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+:root {
+  --med-paper: #faf9f5;
+  --med-surface: #f2f1ec;
+  --med-surface-raised: #ffffff;
+  --med-ink: #141413;
+  --med-ink-soft: #3a3d3b;
+  --med-muted: #646a66;
+  --med-green: #1b4332;
+  --med-teal: #225e49;
+  --med-amber: #9a6427;
+  --med-border: rgba(20, 20, 19, 0.1);
+  --med-border-strong: rgba(20, 20, 19, 0.22);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background-color: var(--med-paper);
+    color: var(--med-ink);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--med-paper);
+    color: var(--med-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-editorial {
+  font-family: "Noto Serif SC", "Songti SC", "Source Han Serif SC", Georgia, serif;
+}
+
+.font-display-en {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-mono-tab {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clinical Reader Typography & Booktabs Tables */
+.med-prose {
+  font-size: 1.03rem;
+  line-height: 1.88;
+  color: var(--med-ink-soft);
+}
+
+.med-prose p {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.med-prose ul {
+  margin: 0.75rem 0 1.25rem;
+  padding-left: 1.35rem;
+  list-style: disc;
+}
+
+.med-prose li {
+  margin: 0.35rem 0;
+  line-height: 1.78;
+}
+
+.med-prose mark {
+  background-color: rgba(217, 160, 72, 0.28);
+  color: var(--med-ink);
+  padding: 0.05em 0.22em;
+  border-radius: 3px;
+}
+
+.med-table-wrap {
+  margin: 1.4rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--med-border);
+  border-radius: 8px;
+  background-color: var(--med-surface-raised);
+}
+
+.med-table-wrap table {
+  width: 100%;
+  min-width: 28rem;
+  border-collapse: collapse;
+  font-size: 0.91rem;
+  line-height: 1.6;
+}
+
+.med-table-wrap thead th {
+  background-color: #eef3ef;
+  color: var(--med-green);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1.5px solid rgba(27, 67, 50, 0.26);
+  white-space: nowrap;
+}
+
+.med-table-wrap tbody td {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--med-border);
+  vertical-align: top;
+  white-space: pre-line;
+}
+
+.med-table-wrap tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.med-table-wrap tbody tr:nth-child(even) {
+  background-color: rgba(242, 241, 236, 0.45);
+}
