@@ -1,22 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  --med-paper: #faf9f5;
-  --med-surface: #f2f1ec;
+  --med-paper: #f8f8f5;
+  --med-plate: #eef2ef;
+  --med-surface: #f1f2ee;
   --med-surface-raised: #ffffff;
-  --med-ink: #141413;
-  --med-ink-soft: #3a3d3b;
-  --med-muted: #646a66;
-  --med-green: #1b4332;
+  --med-ink: #141615;
+  --med-ink-soft: #3d4340;
+  --med-muted: #646c68;
+  --med-green: #163a2c;
   --med-teal: #225e49;
-  --med-amber: #9a6427;
-  --med-border: rgba(20, 20, 19, 0.1);
-  --med-border-strong: rgba(20, 20, 19, 0.22);
+  --med-coral: #c84b31;
+  --med-coral-soft: #fdf5f2;
+  --med-slate: #3d6b7e;
+  --med-border: rgba(20, 22, 21, 0.1);
+  --med-border-strong: rgba(20, 22, 21, 0.22);
+  --med-target: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --med-target: 44px;
+  }
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
     font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     background-color: var(--med-paper);
     color: var(--med-ink);
@@ -27,7 +38,24 @@
     padding: 0;
     background-color: var(--med-paper);
     color: var(--med-ink);
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  :where(a:any-link, button, input, [tabindex="0"]):focus-visible {
+    outline: 2.5px solid var(--med-green);
+    outline-offset: 2px;
   }
 }
 
@@ -44,6 +72,158 @@
   font-variant-numeric: tabular-nums;
 }
 
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Segmented Tabs with non-color underline indicator */
+.med-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--med-border);
+  gap: 0.25rem;
+}
+
+.med-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.med-tab {
+  position: relative;
+  flex: none;
+  min-block-size: max(38px, var(--med-target));
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  color: var(--med-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.med-tab:hover {
+  color: var(--med-ink);
+}
+
+.med-tab[aria-selected="true"] {
+  color: var(--med-green);
+}
+
+.med-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2.5px solid var(--med-green);
+}
+
+/* Touch-safe interactive control chips */
+.med-chip {
+  min-block-size: max(30px, var(--med-target));
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Anatomical Specimen SVG Interactive Styling */
+.med-anatomy-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.med-anatomy-svg #LAYER_OUTLINE {
+  pointer-events: none;
+}
+
+.med-anatomy-svg #LAYER_OUTLINE path,
+.med-anatomy-svg #LAYER_OUTLINE circle,
+.med-anatomy-svg #LAYER_OUTLINE ellipse,
+.med-anatomy-svg #LAYER_OUTLINE polygon {
+  fill: #cfd8d3 !important;
+  fill-opacity: 0.45 !important;
+  stroke: #7a8680 !important;
+  stroke-width: 0.24 !important;
+}
+
+.med-anatomy-svg .med-systemic-shape {
+  fill: var(--med-teal);
+  fill-opacity: 0;
+  stroke: none;
+  pointer-events: none;
+  transition: fill 0.18s ease, fill-opacity 0.18s ease;
+}
+
+.med-anatomy-svg .med-systemic-shape[data-state="hovered"],
+.med-anatomy-svg .med-systemic-shape[data-state="system-match"] {
+  fill: var(--med-slate);
+  fill-opacity: 0.14;
+}
+
+.med-anatomy-svg .med-systemic-shape[data-state="selected"] {
+  fill: var(--med-coral);
+  fill-opacity: 0.2;
+}
+
+.med-anatomy-svg .med-organ-shape {
+  fill: #245d48;
+  fill-opacity: 0.2;
+  stroke: #325445;
+  stroke-width: 0.22;
+  cursor: pointer;
+  transition: fill 0.16s ease, fill-opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.med-anatomy-svg .med-organ-shape[data-state="dimmed"] {
+  fill: #7d8b85;
+  fill-opacity: 0.08;
+  stroke: #7a8680;
+  stroke-opacity: 0.35;
+}
+
+.med-anatomy-svg .med-organ-shape[data-state="system-match"] {
+  fill: var(--med-teal);
+  fill-opacity: 0.36;
+  stroke: var(--med-green);
+  stroke-width: 0.32;
+}
+
+.med-anatomy-svg .med-organ-shape[data-state="hovered"] {
+  fill: var(--med-slate);
+  fill-opacity: 0.52;
+  stroke: #224656;
+  stroke-width: 0.42;
+}
+
+.med-anatomy-svg .med-organ-shape[data-state="selected"] {
+  fill: var(--med-coral);
+  fill-opacity: 0.72;
+  stroke: #8a2814;
+  stroke-width: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .med-tab,
+  .med-anatomy-svg .med-systemic-shape,
+  .med-anatomy-svg .med-organ-shape {
+    transition: none;
+  }
+}
+
 /* Clinical Reader Typography & Booktabs Tables */
 .med-prose {
   font-size: 1.03rem;
@@ -53,7 +233,7 @@
 
 .med-prose p {
   margin: 0 0 1rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .med-prose ul {
@@ -67,7 +247,8 @@
   line-height: 1.78;
 }
 
-.med-prose mark {
+.med-prose mark,
+mark {
   background-color: rgba(217, 160, 72, 0.28);
   color: var(--med-ink);
   padding: 0.05em 0.22em;
@@ -91,12 +272,12 @@
 }
 
 .med-table-wrap thead th {
-  background-color: #eef3ef;
+  background-color: #ebf1ed;
   color: var(--med-green);
   font-weight: 600;
   text-align: left;
   padding: 0.65rem 0.85rem;
-  border-bottom: 1.5px solid rgba(27, 67, 50, 0.26);
+  border-bottom: 1.5px solid rgba(22, 58, 44, 0.26);
   white-space: nowrap;
 }
 
@@ -112,5 +293,5 @@
 }
 
 .med-table-wrap tbody tr:nth-child(even) {
-  background-color: rgba(242, 241, 236, 0.45);
+  background-color: rgba(241, 242, 238, 0.5);
 }

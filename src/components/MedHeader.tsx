@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { FlaskConical, Search, BookMarked, Stethoscope } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Activity, BookMarked, FlaskConical, Search, Stethoscope } from 'lucide-react';
 import { SenciumMark } from './SenciumMark';
 
 interface MedHeaderProps {
@@ -16,6 +16,10 @@ export function MedHeader({
   onQuickSearch,
 }: MedHeaderProps) {
   const [draft, setDraft] = useState(initialQuery);
+
+  useEffect(() => {
+    setDraft(initialQuery);
+  }, [initialQuery]);
 
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -53,16 +57,24 @@ export function MedHeader({
                   : 'text-[var(--med-muted)] hover:text-[var(--med-ink)]'
               }`}
             >
-              <Stethoscope className="h-3.5 w-3.5" />
-              <span>疾病检索</span>
+              <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>部位导览</span>
+            </a>
+            <a
+              href="/#symptoms"
+              onClick={(e) => handleLink(e, '/#symptoms')}
+              className="inline-flex items-center gap-1.5 text-[var(--med-muted)] no-underline transition-colors hover:text-[var(--med-ink)]"
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>常见主诉</span>
             </a>
             <a
               href="/#systems"
               onClick={(e) => handleLink(e, '/#systems')}
               className="inline-flex items-center gap-1.5 text-[var(--med-muted)] no-underline transition-colors hover:text-[var(--med-ink)]"
             >
-              <BookMarked className="h-3.5 w-3.5" />
-              <span>分科目录</span>
+              <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>临床分科</span>
             </a>
             <a
               href="/appendices"
@@ -73,8 +85,8 @@ export function MedHeader({
                   : 'text-[var(--med-muted)] hover:text-[var(--med-ink)]'
               }`}
             >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>实验室参考值</span>
+              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>化验参考值</span>
             </a>
           </nav>
         </div>
@@ -83,12 +95,15 @@ export function MedHeader({
           {currentPath !== '/' && (
             <form onSubmit={handleSubmit} className="hidden sm:flex items-center">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--med-muted)]" />
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--med-muted)]"
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="搜病名、症状或简称..."
+                  placeholder="搜病名、症状或简称"
                   aria-label="快速搜索疾病或症状"
                   className="h-8 w-44 rounded-md border border-[var(--med-border-strong)] bg-white pl-8 pr-2.5 text-xs text-[var(--med-ink)] placeholder:text-[var(--med-muted)] focus:border-[var(--med-green)] focus:outline-none lg:w-56"
                 />
@@ -104,6 +119,47 @@ export function MedHeader({
           </a>
         </div>
       </div>
+
+      {/* Compact mobile navigation row */}
+      <nav
+        className="flex items-center gap-4 overflow-x-auto border-t border-[var(--med-border)]/70 px-4 py-1.5 text-xs md:hidden"
+        aria-label="快捷栏目"
+      >
+        <a
+          href="/"
+          onClick={(e) => handleLink(e, '/')}
+          className={`shrink-0 no-underline ${
+            currentPath === '/' ? 'font-medium text-[var(--med-green)]' : 'text-[var(--med-muted)]'
+          }`}
+        >
+          部位导览
+        </a>
+        <a
+          href="/#symptoms"
+          onClick={(e) => handleLink(e, '/#symptoms')}
+          className="shrink-0 text-[var(--med-muted)] no-underline"
+        >
+          常见主诉
+        </a>
+        <a
+          href="/#systems"
+          onClick={(e) => handleLink(e, '/#systems')}
+          className="shrink-0 text-[var(--med-muted)] no-underline"
+        >
+          临床分科
+        </a>
+        <a
+          href="/appendices"
+          onClick={(e) => handleLink(e, '/appendices')}
+          className={`shrink-0 no-underline ${
+            currentPath.startsWith('/appendices')
+              ? 'font-medium text-[var(--med-green)]'
+              : 'text-[var(--med-muted)]'
+          }`}
+        >
+          化验参考值
+        </a>
+      </nav>
     </header>
   );
 }

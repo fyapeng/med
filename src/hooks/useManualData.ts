@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type {
+  AnatomyAtlas,
+  AnatomyView,
   AppendixDetail,
   ChapterBundle,
   FulltextRecord,
@@ -10,6 +12,8 @@ let catalogPromise: Promise<ManualCatalog> | null = null;
 const chapterCache = new Map<string, Promise<ChapterBundle>>();
 let fulltextPromise: Promise<FulltextRecord[]> | null = null;
 let appendicesPromise: Promise<AppendixDetail[]> | null = null;
+let atlasPromise: Promise<AnatomyAtlas> | null = null;
+const svgCache = new Map<AnatomyView, Promise<string>>();
 
 export function fetchCatalog(): Promise<ManualCatalog> {
   if (!catalogPromise) {
@@ -50,6 +54,27 @@ export function fetchAppendices(): Promise<AppendixDetail[]> {
     });
   }
   return appendicesPromise;
+}
+
+export function fetchAnatomyAtlas(): Promise<AnatomyAtlas> {
+  if (!atlasPromise) {
+    atlasPromise = fetch('/data/anatomy-atlas.json').then((r) => {
+      if (!r.ok) throw new Error(`Atlas HTTP ${r.status}`);
+      return r.json();
+    });
+  }
+  return atlasPromise;
+}
+
+export function fetchAnatomySvg(view: AnatomyView): Promise<string> {
+  const cached = svgCache.get(view);
+  if (cached) return cached;
+  const p = fetch(`/anatomy/${view}.svg`).then((r) => {
+    if (!r.ok) throw new Error(`Anatomy SVG ${view} HTTP ${r.status}`);
+    return r.text();
+  });
+  svgCache.set(view, p);
+  return p;
 }
 
 export function useCatalog() {
@@ -116,4 +141,49 @@ export function useAppendices() {
   }, []);
 
   return { appendices, error };
+}
+
+export function useAnatomyAtlas() {
+  const [atlas, setAtlas] = useState<AnatomyAtlas | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchAnatomyAtlas()
+      .then((data) => {
+        if (alive) setAtlas(data);
+      })
+      .catch((err) => {
+        if (alive) setError(String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return { atlas, error };
+}
+
+export function useAnatomySvg(view: AnatomyView) {
+  const [svgMarkup, setSvgMarkup] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchAnatomySvg(view)
+      .then((txt) => {
+        if (alive) {
+          setSvgMarkup(txt);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (alive) setError(String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [view]);
+
+  return { svgMarkup, error };
 }

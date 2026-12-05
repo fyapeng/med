@@ -1,12 +1,26 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowRight, FlaskConical, Search, X } from 'lucide-react';
-import { fetchFulltextIndex, useCatalog } from '../hooks/useManualData';
-import type { CatalogTopic, FulltextRecord } from '../types/manual';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  Activity,
+  ArrowRight,
+  FlaskConical,
+  Search,
+  X,
+} from 'lucide-react';
+import { AnatomyExplorer } from '../components/AnatomyExplorer';
+import {
+  fetchFulltextIndex,
+  useAnatomyAtlas,
+  useCatalog,
+} from '../hooks/useManualData';
+import type { AnatomyView, CatalogTopic, FulltextRecord } from '../types/manual';
 
 interface HomePageProps {
   query: string;
   phase: string;
+  anatomyView: AnatomyView;
+  anatomyRegion: string;
   onUpdateSearch: (q: string, phase: string) => void;
+  onUpdateExplorer: (regionId: string, view?: AnatomyView) => void;
   onNavigate: (to: string) => void;
 }
 
@@ -19,7 +33,7 @@ interface SearchResult {
 }
 
 const PHASES = [
-  { key: '', label: '全部内容' },
+  { key: '', label: '全部阶段' },
   { key: '症状体征', label: '症状与体征' },
   { key: '检查诊断', label: '检查与诊断' },
   { key: '治疗', label: '治疗与处理' },
@@ -31,13 +45,62 @@ const QUICK_EXAMPLES = [
   '房颤',
   '右下腹痛 恶心',
   '甲状腺功能亢进',
-  '慢阻肺',
   '带状疱疹',
+];
+
+const SYMPTOM_GUIDE_GROUPS: Array<{
+  title: string;
+  items: Array<{ label: string; topicTitle?: string; query?: string }>;
+}> = [
+  {
+    title: '全身与急症表现',
+    items: [
+      { label: '不明原因发热', topicTitle: '不明原因发热' },
+      { label: '休克与低血压', topicTitle: '休克' },
+      { label: '贫血与乏力', topicTitle: '贫血的评价' },
+      { label: '水肿与体液潴留', topicTitle: '水肿' },
+      { label: '黄疸（皮肤巩膜黄染）', topicTitle: '黄疸' },
+      { label: '全身过敏反应', topicTitle: '全身过敏反应' },
+    ],
+  },
+  {
+    title: '疼痛部位快查',
+    items: [
+      { label: '头痛与偏头痛', topicTitle: '头痛' },
+      { label: '胸痛胸闷', topicTitle: '胸痛' },
+      { label: '急性腹痛', topicTitle: '急性腹痛' },
+      { label: '慢性与再发性腹痛', topicTitle: '慢性和再发性腹痛' },
+      { label: '颈、腰背痛', topicTitle: '颈、背痛' },
+      { label: '单发或多关节痛', topicTitle: '关节疾病患者的检查方法' },
+    ],
+  },
+  {
+    title: '呼吸、循环与消化',
+    items: [
+      { label: '咳嗽与咳痰', topicTitle: '咳嗽' },
+      { label: '呼吸困难与气促', topicTitle: '呼吸困难' },
+      { label: '心悸与心律不齐', topicTitle: '心悸' },
+      { label: '吞咽困难与烧心', topicTitle: '吞咽困难' },
+      { label: '恶心与呕吐', topicTitle: '恶心和呕吐' },
+      { label: '腹泻或便秘', topicTitle: '腹泻' },
+    ],
+  },
+  {
+    title: '感官、泌尿与神经精神',
+    items: [
+      { label: '眩晕与平衡障碍', topicTitle: '平衡异常感和眩晕' },
+      { label: '急性视力下降', topicTitle: '急性视力下降' },
+      { label: '血尿与排尿不适', topicTitle: '单纯性血尿' },
+      { label: '皮肤瘙痒与皮疹', topicTitle: '皮疹描述' },
+      { label: '失眠与睡眠异常', topicTitle: '失眠与日间睡眠增多' },
+      { label: '盆腔疼痛与经期异常', topicTitle: '盆腔疼痛' },
+    ],
+  },
 ];
 
 const SYSTEM_GROUPS = [
   {
-    title: '内科与临床系统',
+    title: '内科与临床主要系统',
     nums: [1, 2, 3, 4, 8, 9, 10, 11, 14, 15, 17],
   },
   {
@@ -49,7 +112,7 @@ const SYSTEM_GROUPS = [
     nums: [18, 19, 20],
   },
   {
-    title: '急危重症、药理、创伤中毒与特殊问题',
+    title: '急危重症、药理、创伤与特殊医学',
     nums: [16, 21, 22, 23],
   },
 ];
@@ -83,11 +146,23 @@ export function HighlightText({ text, terms }: { text: string; terms: string[] }
   );
 }
 
-export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageProps) {
+export function HomePage({
+  query,
+  phase,
+  anatomyView,
+  anatomyRegion,
+  onUpdateSearch,
+  onUpdateExplorer,
+  onNavigate,
+}: HomePageProps) {
   const { catalog, error } = useCatalog();
+  const { atlas } = useAnatomyAtlas();
   const [draft, setDraft] = useState(query);
+  const [labQueryDraft, setLabQueryDraft] = useState('');
+  const [labTabIdx, setLabTabIdx] = useState(0);
   const [fulltext, setFulltext] = useState<FulltextRecord[] | null>(null);
   const [loadingFulltext, setLoadingFulltext] = useState(false);
+  const labTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     setDraft(query);
@@ -98,7 +173,7 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
     [query]
   );
 
-  // Lazy-load fulltext index once user types a search query
+  // Lazy-load fulltext index once user enters a search query (do not put loadingFulltext in deps!)
   useEffect(() => {
     if (terms.length === 0 || fulltext) return;
     let alive = true;
@@ -117,6 +192,34 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
       alive = false;
     };
   }, [terms.length, fulltext]);
+
+  // Lookup adult Merck topic IDs cleanly by exact title
+  const topicIdByTitle = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!catalog) return map;
+    for (const t of catalog.topics) {
+      const existing = map.get(t.t);
+      if (existing === undefined || (t.ch !== 'ch-19' && catalog.topics.find((x) => x.id === existing)?.ch === 'ch-19')) {
+        map.set(t.t, t.id);
+      }
+    }
+    return map;
+  }, [catalog]);
+
+  // Representative 3 topics per chapter for upgraded directory cards
+  const chapterSamples = useMemo(() => {
+    const map = new Map<string, CatalogTopic[]>();
+    if (!catalog) return map;
+    for (const t of catalog.topics) {
+      const list = map.get(t.ch) || [];
+      // Skip generic "…的诊治" overview first entries if there are concrete diseases
+      if (list.length < 4 && !t.t.endsWith('的诊治') && !t.t.endsWith('检查方法')) {
+        list.push(t);
+        map.set(t.ch, list);
+      }
+    }
+    return map;
+  }, [catalog]);
 
   const results = useMemo<SearchResult[]>(() => {
     if (!catalog || terms.length === 0) return [];
@@ -235,27 +338,57 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
     onUpdateSearch(draft.trim(), phase);
   };
 
+  const handleLabSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = labQueryDraft.trim();
+    onNavigate(q ? `/appendices?q=${encodeURIComponent(q)}` : '/appendices');
+  };
+
+  const runProgrammaticSearch = (q: string) => {
+    setDraft(q);
+    onUpdateSearch(q, '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLabTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (!atlas?.labPreview.length) return;
+    const len = atlas.labPreview.length;
+    let next = idx;
+    if (e.key === 'ArrowRight') next = (idx + 1) % len;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + len) % len;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = len - 1;
+    else return;
+    e.preventDefault();
+    setLabTabIdx(next);
+    labTabRefs.current[next]?.focus();
+  };
+
+  const activeLabGroup = atlas?.labPreview[labTabIdx] || atlas?.labPreview[0] || null;
+
   return (
-    <main className="mx-auto max-w-[1160px] px-5 py-12 sm:px-8 sm:py-16">
-      {/* Editorial Hero + Search */}
-      <section className="border-b border-[var(--med-border)] pb-12">
-        <div className="max-w-3xl">
-          <h1 className="font-editorial text-4xl font-semibold tracking-tight text-[var(--med-ink)] sm:text-5xl">
+    <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8 sm:py-10 space-y-12">
+      {/* Compact Masthead & Unified Clinical Search */}
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)] lg:items-end border-b border-[var(--med-border)] pb-7">
+        <div>
+          <h1 className="m-0 font-editorial text-3xl font-semibold tracking-tight text-[var(--med-ink)] sm:text-4xl">
             申椿诊疗手册
           </h1>
-          <p className="mt-2 font-display-en text-xl italic text-[var(--med-muted)] sm:text-2xl">
+          <p className="mt-1 mb-0 font-display-en text-lg italic text-[var(--med-muted)] sm:text-xl">
             Sencium Medical Manual
           </p>
-          <p className="mt-4 text-[1.02rem] leading-[1.85] text-[var(--med-ink-soft)]">
-            整理常见疾病的症状体征、检查诊断与常规治疗参考，附常用医学换算与实验室参考值检索。内容供日常医学常识查阅，不替代执业医师面诊与个体化诊疗建议。
+          <p className="mt-2.5 mb-0 text-sm leading-[1.75] text-[var(--med-ink-soft)] max-w-xl">
+            涵盖各器官系统常见疾病表现、检查诊断与常规治疗参考，支持按身体部位点选排查与实验室正常值检索；内容供日常医学常识参考，不替代执业医师面诊。
           </p>
         </div>
 
-        {/* Unified Self-Check & Disease Search */}
-        <form onSubmit={handleSubmit} className="mt-8 max-w-3xl">
-          <div className="flex flex-col gap-3 sm:flex-row">
+        <form onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-2.5 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--med-muted)]" />
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--med-muted)]"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 value={draft}
@@ -263,9 +396,9 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
                   setDraft(e.target.value);
                   onUpdateSearch(e.target.value.trim(), phase);
                 }}
-                placeholder="输入疾病名称、别名或组合症状（如：房颤、右下腹痛 恶心、K35）"
+                placeholder="输入疾病名、简称或组合症状（如：房颤、右下腹痛 恶心）"
                 aria-label="搜索疾病或症状"
-                className="h-12 w-full rounded-lg border border-[var(--med-border-strong)] bg-white pl-10 pr-9 text-[15px] text-[var(--med-ink)] shadow-xs placeholder:text-[var(--med-muted)] focus:border-[var(--med-green)] focus:outline-none"
+                className="h-11 w-full rounded-lg border border-[var(--med-border-strong)] bg-white pl-10 pr-9 text-sm text-[var(--med-ink)] shadow-xs placeholder:text-[var(--med-muted)] focus:border-[var(--med-green)] focus:outline-none"
               />
               {draft && (
                 <button
@@ -275,53 +408,52 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
                     setDraft('');
                     onUpdateSearch('', phase);
                   }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--med-muted)] hover:text-[var(--med-ink)]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--med-muted)] hover:text-[var(--med-ink)] cursor-pointer"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
             <button
               type="submit"
-              className="h-12 shrink-0 rounded-lg bg-[var(--med-green)] px-6 text-sm font-medium text-white hover:opacity-92 cursor-pointer"
+              className="med-chip h-11 shrink-0 justify-center rounded-lg bg-[var(--med-green)] px-5 text-sm font-medium text-white hover:opacity-92 cursor-pointer"
             >
               检索条目
             </button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {PHASES.map((p) => {
-              const active = phase === p.key;
-              return (
-                <button
-                  key={p.key || 'all'}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onUpdateSearch(draft.trim(), p.key)}
-                  className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[var(--med-green)] bg-[var(--med-green)] text-white'
-                      : 'border-[var(--med-border)] bg-white text-[var(--med-muted)] hover:border-[var(--med-border-strong)] hover:text-[var(--med-ink)]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="临床阶段筛选">
+              {PHASES.map((p) => {
+                const active = phase === p.key;
+                return (
+                  <button
+                    key={p.key || 'all'}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSearch(draft.trim(), p.key)}
+                    className={`med-chip rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[var(--med-green)] bg-[var(--med-green)] text-white'
+                        : 'border-[var(--med-border)] bg-white text-[var(--med-muted)] hover:border-[var(--med-border-strong)] hover:text-[var(--med-ink)]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {!query && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[var(--med-muted)]">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--med-muted)]">
               <span>常用检索：</span>
               {QUICK_EXAMPLES.map((ex) => (
                 <button
                   key={ex}
                   type="button"
-                  onClick={() => {
-                    setDraft(ex);
-                    onUpdateSearch(ex, '');
-                  }}
-                  className="rounded border border-[var(--med-border)] bg-[var(--med-surface)]/70 px-2.5 py-1 text-xs text-[var(--med-ink-soft)] hover:border-[var(--med-green)] hover:text-[var(--med-green)] cursor-pointer"
+                  onClick={() => runProgrammaticSearch(ex)}
+                  className="med-chip rounded border border-[var(--med-border)] bg-white/85 px-2.5 py-0.5 text-xs text-[var(--med-ink-soft)] hover:border-[var(--med-green)] hover:text-[var(--med-green)] cursor-pointer"
                 >
                   {ex}
                 </button>
@@ -332,31 +464,46 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
       </section>
 
       {error && (
-        <div className="mt-8 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           手册目录加载失败：{error}
         </div>
       )}
 
-      {/* Search Results Panel */}
-      {terms.length > 0 && (
-        <section className="py-8 border-b border-[var(--med-border)]" aria-live="polite">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
-            <h2 className="m-0 font-editorial text-xl font-semibold text-[var(--med-ink)]">
-              检索结果
-            </h2>
-            <span className="text-xs text-[var(--med-muted)]">
-              {loadingFulltext
-                ? '正在匹配症状与正文段落…'
-                : `找到 ${results.length} 条相关参考`}
-            </span>
+      {/* Search Results Mode */}
+      {terms.length > 0 ? (
+        <section className="space-y-4" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-3">
+              <h2 className="m-0 font-editorial text-xl font-semibold text-[var(--med-ink)]">
+                检索结果
+              </h2>
+              <span className="text-xs text-[var(--med-muted)]">
+                {loadingFulltext
+                  ? '正在匹配症状与正文段落…'
+                  : `找到 ${results.length} 条相关参考`}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDraft('');
+                onUpdateSearch('', '');
+              }}
+              className="med-chip rounded-md border border-[var(--med-border-strong)] bg-white px-3 py-1 text-xs font-medium text-[var(--med-ink-soft)] hover:border-[var(--med-green)] hover:text-[var(--med-green)] cursor-pointer"
+            >
+              清空检索，返回部位导览
+            </button>
           </div>
 
           {results.length === 0 && !loadingFulltext ? (
-            <p className="text-sm text-[var(--med-muted)] py-6">
-              未找到完全匹配的条目。可尝试减少组合词数量，或改用常见临床简称（如“房颤”“慢阻肺”）。
-            </p>
+            <div className="rounded-xl border border-[var(--med-border)] bg-white p-8 text-sm text-[var(--med-muted)]">
+              <p className="m-0">
+                未找到与当前关键词完全匹配的条目。可尝试减少组合词数量、核对常见临床简称，或改用下方的身体部位导览。
+              </p>
+            </div>
           ) : (
-            <div className="divide-y divide-[var(--med-border)] rounded-lg border border-[var(--med-border)] bg-white">
+            <div className="divide-y divide-[var(--med-border)] rounded-xl border border-[var(--med-border)] bg-white">
               {results.map((res) => {
                 const url = `/topics/${res.topic.id}${
                   query || phase
@@ -377,13 +524,13 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
                         </h3>
                         {res.topic.a.length > 0 && (
                           <span className="text-xs text-[var(--med-muted)]">
-                            {res.topic.a.slice(0, 3).join(' · ')}
+                            {res.topic.a.slice(0, 3).join('、')}
                           </span>
                         )}
                       </div>
                       <span className="text-xs text-[var(--med-teal)]">
                         {res.topic.d}
-                        {res.matchedSection ? ` · ${res.matchedSection}` : ''}
+                        {res.matchedSection ? ` / ${res.matchedSection}` : ''}
                       </span>
                     </div>
                     {res.snippet && (
@@ -397,59 +544,276 @@ export function HomePage({ query, phase, onUpdateSearch, onNavigate }: HomePageP
             </div>
           )}
         </section>
-      )}
+      ) : (
+        <>
+          {/* SECTION 1: Interactive Human Anatomical Explorer */}
+          {atlas ? (
+            <AnatomyExplorer
+              atlas={atlas}
+              view={anatomyView}
+              regionId={anatomyRegion}
+              onSelectRegion={onUpdateExplorer}
+              onRunGlobalSearch={runProgrammaticSearch}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            <section className="rounded-xl border border-[var(--med-border)] bg-[var(--med-plate)] p-12 text-center text-sm text-[var(--med-muted)]">
+              正在载入身体部位导览…
+            </section>
+          )}
 
-      {/* Organ-System Directory */}
-      <section id="systems" className="py-12">
-        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-8">
-          <h2 className="m-0 font-editorial text-2xl font-semibold text-[var(--med-ink)]">
-            按临床学科与系统浏览
-          </h2>
-          <a
-            href="/appendices"
-            onClick={(e) => handleLink(e, '/appendices')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--med-green)] no-underline hover:underline"
-          >
-            <FlaskConical className="h-4 w-4" />
-            <span>实验室正常参考值与换算表</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </a>
-        </div>
+          {/* SECTION 2: Common Chief-Complaint & Symptom Triage Matrix */}
+          <section id="symptoms" className="scroll-mt-20">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5">
+              <div>
+                <h2 className="m-0 flex items-center gap-2 font-editorial text-2xl font-semibold text-[var(--med-ink)]">
+                  <Activity className="h-5 w-5 text-[var(--med-green)]" aria-hidden="true" />
+                  <span>常见主诉导引</span>
+                </h2>
+                <p className="mt-1 mb-0 text-sm text-[var(--med-muted)]">
+                  按首发不适或疼痛部位直达病因梳理与鉴别要点
+                </p>
+              </div>
+            </div>
 
-        {!catalog ? (
-          <div className="text-sm text-[var(--med-muted)]">正在载入目录…</div>
-        ) : (
-          <div className="space-y-10">
-            {SYSTEM_GROUPS.map((grp) => {
-              const items = grp.nums
-                .map((n) => catalog.chapters.find((c) => c.num === n))
-                .filter((x): x is NonNullable<typeof x> => Boolean(x));
-              return (
-                <div key={grp.title}>
-                  <h3 className="m-0 mb-4 text-sm font-semibold text-[var(--med-muted)] border-b border-[var(--med-border)] pb-2">
-                    {grp.title}
-                  </h3>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {items.map((ch) => (
-                      <a
-                        key={ch.id}
-                        href={`/chapters/${ch.id}`}
-                        onClick={(e) => handleLink(e, `/chapters/${ch.id}`)}
-                        className="group flex items-center justify-between rounded-lg border border-[var(--med-border)] bg-white px-4 py-3.5 no-underline transition-colors hover:border-[var(--med-green)]"
-                      >
-                        <span className="font-editorial text-[1.02rem] font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
-                          {ch.title}
-                        </span>
-                        <ArrowRight className="h-4 w-4 text-[var(--med-muted)] group-hover:text-[var(--med-green)]" />
-                      </a>
-                    ))}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SYMPTOM_GUIDE_GROUPS.map((grp) => (
+                <div
+                  key={grp.title}
+                  className="rounded-xl border border-[var(--med-border)] bg-white p-4 flex flex-col justify-between"
+                >
+                  <div>
+                    <h3 className="m-0 mb-3 text-sm font-semibold text-[var(--med-green)] border-b border-[var(--med-border)] pb-2">
+                      {grp.title}
+                    </h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {grp.items.map((item) => {
+                        const tid = item.topicTitle
+                          ? topicIdByTitle.get(item.topicTitle)
+                          : undefined;
+                        const href = tid
+                          ? `/topics/${tid}`
+                          : `/?q=${encodeURIComponent(item.query || item.label)}`;
+                        return (
+                          <a
+                            key={item.label}
+                            href={href}
+                            onClick={(e) => handleLink(e, href)}
+                            className="med-chip rounded-md border border-[var(--med-border)] bg-[var(--med-paper)] px-2.5 py-1 text-xs text-[var(--med-ink-soft)] no-underline hover:border-[var(--med-green)] hover:text-[var(--med-green)]"
+                          >
+                            {item.label}
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          </section>
+
+          {/* SECTION 3: Clinical Laboratory Reference Preview Widget */}
+          {atlas && activeLabGroup && (
+            <section className="rounded-xl border border-[var(--med-border)] bg-white p-5 sm:p-7">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--med-border)] pb-4">
+                <div>
+                  <h2 className="m-0 flex items-center gap-2 font-editorial text-2xl font-semibold text-[var(--med-ink)]">
+                    <FlaskConical className="h-5 w-5 text-[var(--med-green)]" aria-hidden="true" />
+                    <span>化验参考值速查</span>
+                  </h2>
+                  <p className="mt-1 mb-0 text-sm text-[var(--med-muted)]">
+                    常规检验参考区间与医学单位对照（不同医疗机构检验试剂与仪器标准可能存在差异）
+                  </p>
+                </div>
+
+                <form onSubmit={handleLabSearchSubmit} className="flex w-full sm:w-auto gap-2">
+                  <div className="relative flex-1 sm:w-60">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--med-muted)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={labQueryDraft}
+                      onChange={(e) => setLabQueryDraft(e.target.value)}
+                      placeholder="搜化验项（如：血红蛋白、TSH）"
+                      aria-label="在全部化验参考值中检索"
+                      className="h-9 w-full rounded-md border border-[var(--med-border-strong)] bg-[var(--med-paper)] pl-8 pr-3 text-xs text-[var(--med-ink)] focus:border-[var(--med-green)] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="med-chip h-9 rounded-md border border-[var(--med-green)] bg-[var(--med-green)] px-3.5 text-xs font-medium text-white hover:opacity-92 cursor-pointer"
+                  >
+                    检索附录
+                  </button>
+                </form>
+              </div>
+
+              <div
+                className="med-tablist mt-4"
+                role="tablist"
+                aria-label="常见化验分类"
+              >
+                {atlas.labPreview.map((cat, idx) => {
+                  const selected = idx === labTabIdx;
+                  return (
+                    <button
+                      key={cat.category}
+                      ref={(el) => {
+                        labTabRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setLabTabIdx(idx)}
+                      onKeyDown={(e) => handleLabTabKey(e, idx)}
+                      className="med-tab font-medium"
+                    >
+                      {cat.category}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div role="tabpanel" className="mt-4">
+                <div
+                  className="med-table-wrap !my-0"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`${activeLabGroup.category}正常参考值`}
+                >
+                  <table>
+                    <caption className="visually-hidden">
+                      {activeLabGroup.category}常见项目参考区间与国际单位对照
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">检测项目</th>
+                        <th scope="col">标本</th>
+                        <th scope="col">常规单位</th>
+                        <th scope="col">SI 单位</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeLabGroup.items.map((item) => (
+                        <tr key={item.name}>
+                          <td className="font-medium text-[var(--med-ink)]">{item.name}</td>
+                          <td className="text-[var(--med-muted)]">{item.specimen}</td>
+                          <td className="font-mono-tab text-[0.86rem]">{item.conventional}</td>
+                          <td className="font-mono-tab text-[0.86rem] text-[var(--med-muted)]">
+                            {item.si}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--med-muted)]">
+                    完整收录血液、尿液、脑脊液、大便、医学单位换算与常用药物名称对照共 12 项附录。
+                  </span>
+                  <a
+                    href={`/appendices?q=${encodeURIComponent(activeLabGroup.query)}`}
+                    onClick={(e) =>
+                      handleLink(e, `/appendices?q=${encodeURIComponent(activeLabGroup.query)}`)
+                    }
+                    className="inline-flex items-center gap-1 font-medium text-[var(--med-green)] no-underline hover:underline"
+                  >
+                    <span>进入实验室参考值与换算全表</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* SECTION 4: Upgraded 23 Organ-System Directory */}
+          <section id="systems" className="scroll-mt-20">
+            <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
+              <div>
+                <h2 className="m-0 font-editorial text-2xl font-semibold text-[var(--med-ink)]">
+                  临床分科目录
+                </h2>
+                <p className="mt-1 mb-0 text-sm text-[var(--med-muted)]">
+                  按二十三个器官系统与医学学科浏览全书条目
+                </p>
+              </div>
+              <a
+                href="/appendices"
+                onClick={(e) => handleLink(e, '/appendices')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--med-green)] no-underline hover:underline"
+              >
+                <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                <span>查看实验室参考值与换算表</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+
+            {!catalog ? (
+              <div className="text-sm text-[var(--med-muted)]">正在载入目录…</div>
+            ) : (
+              <div className="space-y-9">
+                {SYSTEM_GROUPS.map((grp) => {
+                  const items = grp.nums
+                    .map((n) => catalog.chapters.find((c) => c.num === n))
+                    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+                  return (
+                    <div key={grp.title}>
+                      <h3 className="m-0 mb-4 text-sm font-semibold text-[var(--med-muted)] border-b border-[var(--med-border)] pb-2">
+                        {grp.title}
+                      </h3>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {items.map((ch) => {
+                          const samples = chapterSamples.get(ch.id) || [];
+                          return (
+                            <div
+                              key={ch.id}
+                              className="group flex flex-col justify-between rounded-xl border border-[var(--med-border)] bg-white p-4 transition-colors hover:border-[var(--med-green)]"
+                            >
+                              <div>
+                                <a
+                                  href={`/chapters/${ch.id}`}
+                                  onClick={(e) => handleLink(e, `/chapters/${ch.id}`)}
+                                  className="flex items-center justify-between gap-2 no-underline"
+                                >
+                                  <span className="font-editorial text-[1.06rem] font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
+                                    {ch.title}
+                                  </span>
+                                  <span className="font-mono-tab shrink-0 rounded bg-[var(--med-surface)] px-2 py-0.5 text-[11px] text-[var(--med-muted)]">
+                                    {ch.count} 篇
+                                  </span>
+                                </a>
+
+                                {samples.length > 0 && (
+                                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                    {samples.slice(0, 3).map((s) => (
+                                      <a
+                                        key={s.id}
+                                        href={`/topics/${s.id}`}
+                                        onClick={(e) => handleLink(e, `/topics/${s.id}`)}
+                                        className="rounded border border-[var(--med-border)] bg-[var(--med-paper)] px-2 py-0.5 text-[11.5px] text-[var(--med-ink-soft)] no-underline hover:border-[var(--med-green)] hover:text-[var(--med-green)]"
+                                      >
+                                        {s.t}
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </main>
   );
 }

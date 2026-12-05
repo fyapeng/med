@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useCatalog, useChapterBundle } from '../hooks/useManualData';
-import type { TopicDetail } from '../types/manual';
+import { ArrowLeft, ArrowRight, Compass } from 'lucide-react';
+import { useAnatomyAtlas, useCatalog, useChapterBundle } from '../hooks/useManualData';
+import type { AnatomyRegion, TopicDetail } from '../types/manual';
 import { HighlightText } from './HomePage';
 
 interface TopicPageProps {
   topicId: number;
   query?: string;
   initialPhase?: string;
+  regionHint?: string;
   onNavigate: (to: string) => void;
 }
 
@@ -19,8 +20,15 @@ const PHASE_OPTIONS = [
   { key: '病因与预后', label: '病因与预后' },
 ];
 
-export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }: TopicPageProps) {
+export function TopicPage({
+  topicId,
+  query = '',
+  initialPhase = '',
+  regionHint = '',
+  onNavigate,
+}: TopicPageProps) {
   const { catalog } = useCatalog();
+  const { atlas } = useAnatomyAtlas();
   const [selectedPhase, setSelectedPhase] = useState(initialPhase);
 
   useEffect(() => {
@@ -38,6 +46,49 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
     if (!bundle) return null;
     return bundle.topics.find((t) => t.id === topicId) || null;
   }, [bundle, topicId]);
+
+  const linkedRegion = useMemo<AnatomyRegion | null>(() => {
+    if (!atlas) return null;
+    const allRegions = [...atlas.regions, ...atlas.brainRegions];
+    if (regionHint) {
+      const explicit = allRegions.find((r) => r.id === regionHint);
+      if (explicit) return explicit;
+    }
+    const byTopic = allRegions.find(
+      (r) =>
+        r.diseaseTopics.some((d) => d.id === topicId) ||
+        r.evaluationTopics.some((e) => e.id === topicId)
+    );
+    if (byTopic) return byTopic;
+    if (topicMeta) {
+      return atlas.regions.find((r) => r.chapterId === topicMeta.ch) || null;
+    }
+    return null;
+  }, [atlas, regionHint, topicId, topicMeta]);
+
+  const relatedTopics = useMemo(() => {
+    if (!catalog || !topicMeta) return [];
+    const seen = new Set<number>([topicId]);
+    const list: Array<{ id: number; title: string }> = [];
+
+    if (linkedRegion) {
+      for (const d of [...linkedRegion.evaluationTopics, ...linkedRegion.diseaseTopics]) {
+        if (!seen.has(d.id)) {
+          seen.add(d.id);
+          list.push({ id: d.id, title: d.title });
+          if (list.length >= 5) return list;
+        }
+      }
+    }
+    for (const t of catalog.topics) {
+      if (t.ch === topicMeta.ch && !seen.has(t.id)) {
+        seen.add(t.id);
+        list.push({ id: t.id, title: t.t });
+        if (list.length >= 5) break;
+      }
+    }
+    return list;
+  }, [catalog, topicMeta, topicId, linkedRegion]);
 
   const { prevTopic, nextTopic } = useMemo(() => {
     if (!catalog) return { prevTopic: null, nextTopic: null };
@@ -95,9 +146,17 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
 
   const sectionsToRender = visibleSections.length > 0 ? visibleSections : topic.sections;
 
+  const backAtlasHref = linkedRegion
+    ? linkedRegion.views.includes('brain') && !linkedRegion.views.includes('female')
+      ? `/?view=brain&region=${encodeURIComponent(linkedRegion.id)}`
+      : linkedRegion.id === 'male-repro'
+      ? `/?view=male&region=${encodeURIComponent(linkedRegion.id)}`
+      : `/?region=${encodeURIComponent(linkedRegion.id)}`
+    : '/';
+
   return (
     <main className="mx-auto max-w-[1160px] px-5 py-10 sm:px-8 sm:py-12">
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-10">
         <article className="min-w-0">
           {/* Breadcrumb */}
           <nav className="flex flex-wrap items-center gap-2 text-xs text-[var(--med-muted)]" aria-label="面包屑导航">
@@ -116,6 +175,18 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
             >
               {topic.discipline}
             </a>
+            {linkedRegion && (
+              <>
+                <span>/</span>
+                <a
+                  href={backAtlasHref}
+                  onClick={(e) => handleLink(e, backAtlasHref)}
+                  className="text-[var(--med-green)] no-underline hover:underline"
+                >
+                  {linkedRegion.name}
+                </a>
+              </>
+            )}
           </nav>
 
           <h1 className="mt-3 font-editorial text-3xl font-semibold text-[var(--med-ink)] sm:text-4xl">
@@ -147,7 +218,7 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedPhase(opt.key)}
-                    className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`med-chip rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'border-[var(--med-green)] bg-[var(--med-green)] text-white'
                         : 'border-[var(--med-border)] bg-white text-[var(--med-ink-soft)] hover:border-[var(--med-border-strong)]'
@@ -209,13 +280,24 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
                     );
                   }
                   return (
-                    <div key={bIdx} className="med-table-wrap" tabIndex={0} role="region" aria-label={sec.heading || '参考表格'}>
+                    <div
+                      key={bIdx}
+                      className="med-table-wrap"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={sec.heading || '参考表格'}
+                    >
                       <table>
+                        <caption className="visually-hidden">
+                          {topic.title} — {sec.heading || '临床参考表'}
+                        </caption>
                         {blk.headers.length > 0 && (
                           <thead>
                             <tr>
                               {blk.headers.map((h, hi) => (
-                                <th key={hi}>{h}</th>
+                                <th key={hi} scope="col">
+                                  {h}
+                                </th>
                               ))}
                             </tr>
                           </thead>
@@ -240,7 +322,7 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
           </div>
 
           <aside className="mt-10 rounded-lg border border-[var(--med-border)] bg-[var(--med-surface)]/55 p-4 text-xs leading-[1.7] text-[var(--med-muted)]">
-            本手册整理《默克诊疗手册》临床参考条目，仅用于医学常识查阅与健康知识梳理，不构成针对个人的临床诊断、用药或治疗方案。如遇急症或持续不适，请及时前往正规医疗机构就诊。
+            本手册整理常见临床诊疗参考条目，仅用于医学常识查阅与健康知识梳理，不构成针对个人的临床诊断、用药或治疗方案。如遇急症或持续不适，请及时前往正规医疗机构就诊。
           </aside>
 
           {/* Prev / Next Navigation */}
@@ -252,7 +334,7 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
                 className="group flex flex-col gap-1 rounded-lg border border-[var(--med-border)] bg-white p-4 no-underline hover:border-[var(--med-green)]"
               >
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--med-muted)]">
-                  <ArrowLeft className="h-3 w-3" /> 上一条目
+                  <ArrowLeft className="h-3 w-3" aria-hidden="true" /> 上一条目
                 </span>
                 <span className="font-editorial text-sm font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
                   {prevTopic.t}
@@ -269,7 +351,7 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
                 className="group flex flex-col items-end gap-1 rounded-lg border border-[var(--med-border)] bg-white p-4 text-right no-underline hover:border-[var(--med-green)]"
               >
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--med-muted)]">
-                  下一条目 <ArrowRight className="h-3 w-3" />
+                  下一条目 <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </span>
                 <span className="font-editorial text-sm font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
                   {nextTopic.t}
@@ -279,22 +361,74 @@ export function TopicPage({ topicId, query = '', initialPhase = '', onNavigate }
           </div>
         </article>
 
-        {/* Right sticky TOC */}
+        {/* Right Sticky TOC + Related Anatomy Region */}
         <aside className="hidden lg:block">
-          <div className="sticky top-20 rounded-lg border border-[var(--med-border)] bg-white p-4">
-            <h2 className="m-0 mb-3 text-xs font-semibold text-[var(--med-muted)]">本条目结构</h2>
-            <ul className="m-0 list-none space-y-2 p-0 text-xs">
-              {sectionsToRender.map((sec, idx) => (
-                <li key={`${sec.heading}-${idx}`}>
-                  <a
-                    href={`#sec-${idx}`}
-                    className="block text-[var(--med-ink-soft)] no-underline hover:text-[var(--med-green)]"
-                  >
-                    {sec.heading || '概述'}
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <div className="sticky top-20 space-y-4">
+            <div className="rounded-lg border border-[var(--med-border)] bg-white p-4">
+              <h2 className="m-0 mb-3 text-xs font-semibold text-[var(--med-muted)]">
+                本条目结构
+              </h2>
+              <ul className="m-0 list-none space-y-2 p-0 text-xs">
+                {sectionsToRender.map((sec, idx) => (
+                  <li key={`${sec.heading}-${idx}`}>
+                    <a
+                      href={`#sec-${idx}`}
+                      className="block text-[var(--med-ink-soft)] no-underline hover:text-[var(--med-green)]"
+                    >
+                      {sec.heading || '概述'}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {(linkedRegion || relatedTopics.length > 0) && (
+              <div className="rounded-lg border border-[var(--med-border)] bg-white p-4 space-y-3">
+                {linkedRegion && (
+                  <div className="border-b border-[var(--med-border)] pb-3">
+                    <h2 className="m-0 mb-2 text-xs font-semibold text-[var(--med-muted)]">
+                      所属身体部位
+                    </h2>
+                    <a
+                      href={backAtlasHref}
+                      onClick={(e) => handleLink(e, backAtlasHref)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--med-green)] no-underline hover:underline"
+                    >
+                      <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>在导览图查看：{linkedRegion.name}</span>
+                    </a>
+                  </div>
+                )}
+
+                {relatedTopics.length > 0 && (
+                  <div>
+                    <h2 className="m-0 mb-2 text-xs font-semibold text-[var(--med-muted)]">
+                      同部位及关联条目
+                    </h2>
+                    <ul className="m-0 list-none space-y-1.5 p-0 text-xs">
+                      {relatedTopics.map((rt) => {
+                        const rHref = `/topics/${rt.id}${
+                          linkedRegion
+                            ? `?region=${encodeURIComponent(linkedRegion.id)}`
+                            : ''
+                        }`;
+                        return (
+                          <li key={rt.id}>
+                            <a
+                              href={rHref}
+                              onClick={(e) => handleLink(e, rHref)}
+                              className="block text-[var(--med-ink-soft)] no-underline hover:text-[var(--med-green)]"
+                            >
+                              {rt.title}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </aside>
       </div>

@@ -76,3 +76,64 @@ export interface AppendixDetail {
   notes: string[];
   groups: Array<{ name: string; rows: string[][] }>;
 }
+
+export type AnatomyView = 'female' | 'male' | 'brain';
+
+export interface AnatomySystem {
+  id: string;
+  label: string;
+}
+
+export interface AtlasTopicRef {
+  id: number;
+  title: string;
+  chapterId: string;
+  discipline: string;
+  summary: string;
+  aliases: string[];
+  codes: string[];
+}
+
+export interface RegionPin {
+  xPct: number;
+  yPct: number;
+}
+
+export interface AnatomyRegion {
+  id: string;
+  name: string;
+  latin: string;
+  system: string;
+  systemLabel: string;
+  views: AnatomyView[];
+  chapterId: string;
+  chapterTitle: string;
+  chapterCount: number;
+  side: 'left' | 'right';
+  symptoms: string[];
+  redFlag: string;
+  evaluationTopics: AtlasTopicRef[];
+  diseaseTopics: AtlasTopicRef[];
+  pins: Partial<Record<AnatomyView, RegionPin>>;
+}
+
+export interface LabPreviewItem {
+  name: string;
+  specimen: string;
+  conventional: string;
+  si: string;
+  appendixId: number;
+}
+
+export interface LabPreviewCategory {
+  category: string;
+  query: string;
+  items: LabPreviewItem[];
+}
+
+export interface AnatomyAtlas {
+  systems: AnatomySystem[];
+  regions: AnatomyRegion[];
+  brainRegions: AnatomyRegion[];
+  labPreview: LabPreviewCategory[];
+}
