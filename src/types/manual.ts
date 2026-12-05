@@ -33,7 +33,7 @@ export interface ManualCatalog {
 export type SectionBlock =
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
-  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'table'; headers: string[]; rows: string[][]; footnotes?: string[] }
   | {
       type: 'figure';
       src: string;
@@ -42,6 +42,15 @@ export type SectionBlock =
       width: number;
       height: number;
     };
+
+export interface PathwayRef {
+  id: number;
+  title: string;
+  specialty: string;
+  isSurgical: boolean;
+  stayDays: string;
+  procedure: string;
+}
 
 export interface TopicSection {
   heading: string;
@@ -57,6 +66,7 @@ export interface TopicDetail {
   aliases: string[];
   codes: string[];
   children: Array<{ id: number; title: string }>;
+  relatedPathways?: PathwayRef[];
   sections: TopicSection[];
 }
 
@@ -144,4 +154,59 @@ export interface AnatomyAtlas {
   regions: AnatomyRegion[];
   brainRegions: AnatomyRegion[];
   labPreview: LabPreviewCategory[];
+}
+
+export interface PathwayTopicRef {
+  id: number;
+  title: string;
+  discipline: string;
+}
+
+export interface PathwaySpecialtyMeta {
+  name: string;
+  count: number;
+  surgicalCount: number;
+}
+
+export interface PathwayCatalogItem {
+  id: number;
+  t: string;
+  sp: string;
+  sg: boolean;
+  pr: string;
+  st: string;
+  c10: string[];
+  c9: string[];
+  s: string;
+  rt: PathwayTopicRef[];
+}
+
+export interface PathwayCatalog {
+  specialties: PathwaySpecialtyMeta[];
+  pathways: PathwayCatalogItem[];
+}
+
+export interface PathwaySection {
+  heading: string;
+  stage: string;
+  items: string[];
+}
+
+export interface PathwayScheduleTable {
+  headers: string[];
+  rows: string[][];
+}
+
+export interface PathwayDetail {
+  id: number;
+  title: string;
+  specialty: string;
+  isSurgical: boolean;
+  procedure: string;
+  stayDays: string;
+  icd10: string[];
+  icd9cm3: string[];
+  relatedTopics: PathwayTopicRef[];
+  sections: PathwaySection[];
+  schedules: PathwayScheduleTable[];
 }

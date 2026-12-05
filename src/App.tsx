@@ -3,6 +3,8 @@ import { MedHeader } from './components/MedHeader';
 import { AppendicesPage } from './pages/AppendicesPage';
 import { ChapterPage } from './pages/ChapterPage';
 import { HomePage } from './pages/HomePage';
+import { PathwayDetailPage } from './pages/PathwayDetailPage';
+import { PathwaysPage } from './pages/PathwaysPage';
 import { TopicPage } from './pages/TopicPage';
 import type { AnatomyView } from './types/manual';
 
@@ -93,6 +95,8 @@ export function App() {
   const chapterMatch = route.pathname.match(/^\/chapters\/(ch-\d{2})$/i);
   const topicMatch = route.pathname.match(/^\/topics\/(\d+)$/i);
   const appendixMatch = route.pathname.match(/^\/appendices(?:\/(\d+))?$/i);
+  const pathwayDetailMatch = route.pathname.match(/^\/pathways\/(\d+)$/i);
+  const isPathwaysList = route.pathname === '/pathways';
   const isHome = route.pathname === '/';
 
   useEffect(() => {
@@ -148,7 +152,21 @@ export function App() {
             onNavigate={navigate}
           />
         )}
-        {!isHome && !chapterMatch && !topicMatch && !appendixMatch && (
+        {isPathwaysList && (
+          <PathwaysPage
+            initialQuery={params.get('q') || ''}
+            initialSpecialty={params.get('specialty') || ''}
+            initialKind={params.get('kind') || ''}
+            onNavigate={navigate}
+          />
+        )}
+        {pathwayDetailMatch && (
+          <PathwayDetailPage
+            pathwayId={Number(pathwayDetailMatch[1])}
+            onNavigate={navigate}
+          />
+        )}
+        {!isHome && !chapterMatch && !topicMatch && !appendixMatch && !isPathwaysList && !pathwayDetailMatch && (
           <main className="mx-auto max-w-2xl px-6 py-24 text-center">
             <h1 className="font-editorial text-2xl font-semibold">未找到对应条目</h1>
             <p className="mt-3 text-sm text-[var(--med-muted)]">
@@ -183,6 +201,16 @@ export function App() {
           <div className="flex flex-wrap items-center gap-5">
             <a href="https://sencium.org/" className="text-[var(--med-muted)] no-underline hover:text-[var(--med-ink)]">
               申椿主站
+            </a>
+            <a
+              href="/pathways"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/pathways');
+              }}
+              className="text-[var(--med-muted)] no-underline hover:text-[var(--med-ink)]"
+            >
+              临床与手术路径
             </a>
             <a
               href="/appendices"

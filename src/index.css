@@ -352,3 +352,24 @@ mark {
   backdrop-filter: blur(2px);
 }
 
+.med-table-footnotes {
+  border-top: 1px solid var(--med-border);
+  background-color: rgba(241, 242, 238, 0.45);
+  padding: 0.65rem 0.9rem;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--med-muted);
+}
+
+.med-table-footnotes p {
+  margin: 0.2rem 0;
+}
+
+.med-pathway-schedule th:first-child,
+.med-pathway-schedule td:first-child {
+  min-width: 7.25rem;
+  font-weight: 600;
+  color: var(--med-green);
+  background-color: rgba(235, 241, 237, 0.42);
+}
+

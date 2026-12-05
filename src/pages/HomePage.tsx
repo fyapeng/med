@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   ArrowRight,
+  ClipboardList,
   FlaskConical,
+  Scissors,
   Search,
   X,
 } from 'lucide-react';
@@ -11,8 +13,9 @@ import {
   fetchFulltextIndex,
   useAnatomyAtlas,
   useCatalog,
+  usePathwaysCatalog,
 } from '../hooks/useManualData';
-import type { AnatomyView, CatalogTopic, FulltextRecord } from '../types/manual';
+import type { AnatomyView, CatalogTopic, FulltextRecord, PathwayCatalogItem } from '../types/manual';
 
 interface HomePageProps {
   query: string;
@@ -156,6 +159,7 @@ export function HomePage({
   onNavigate,
 }: HomePageProps) {
   const { catalog, error } = useCatalog();
+  const { catalog: pathwaysCatalog } = usePathwaysCatalog();
   const { atlas } = useAnatomyAtlas();
   const [draft, setDraft] = useState(query);
   const [labQueryDraft, setLabQueryDraft] = useState('');
@@ -327,6 +331,27 @@ export function HomePage({
       .slice(0, 60);
   }, [catalog, fulltext, terms, phase]);
 
+  const pathwayMatches = useMemo<PathwayCatalogItem[]>(() => {
+    if (!pathwaysCatalog || terms.length === 0) return [];
+    const scored: Array<{ pw: PathwayCatalogItem; score: number }> = [];
+    for (const pw of pathwaysCatalog.pathways) {
+      const hay = norm(
+        [pw.t, pw.sp, pw.pr, ...pw.c10, ...pw.c9, ...pw.rt.map((r) => r.title), pw.s].join(' ')
+      );
+      if (!terms.every((t) => hay.includes(t))) continue;
+      let sc = 10;
+      const tLow = norm(pw.t);
+      if (terms.length === 1 && tLow === terms[0]) sc = 100;
+      else if (terms.every((t) => tLow.includes(t))) sc = 60;
+      else if (terms.every((t) => norm(pw.pr).includes(t))) sc = 45;
+      scored.push({ pw, score: sc });
+    }
+    return scored
+      .sort((a, b) => b.score - a.score || a.pw.id - b.pw.id)
+      .slice(0, 8)
+      .map((x) => x.pw);
+  }, [pathwaysCatalog, terms]);
+
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -480,7 +505,7 @@ export function HomePage({
               <span className="text-xs text-[var(--med-muted)]">
                 {loadingFulltext
                   ? '正在匹配症状与正文段落…'
-                  : `找到 ${results.length} 条相关参考`}
+                  : `找到 ${results.length} 条诊疗条目${pathwayMatches.length ? `与 ${pathwayMatches.length} 项临床路径` : ''}`}
               </span>
             </div>
 
@@ -496,7 +521,48 @@ export function HomePage({
             </button>
           </div>
 
-          {results.length === 0 && !loadingFulltext ? (
+          {pathwayMatches.length > 0 && (
+            <div className="rounded-xl border border-[var(--med-border)] bg-[var(--med-surface)]/45 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="m-0 flex items-center gap-1.5 text-xs font-semibold text-[var(--med-green)]">
+                  <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>匹配的临床与手术路径</span>
+                </h3>
+                <a
+                  href={`/pathways?q=${encodeURIComponent(query)}`}
+                  onClick={(e) => handleLink(e, `/pathways?q=${encodeURIComponent(query)}`)}
+                  className="text-xs text-[var(--med-green)] no-underline hover:underline"
+                >
+                  在路径库查看 →
+                </a>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {pathwayMatches.map((pw) => (
+                  <a
+                    key={pw.id}
+                    href={`/pathways/${pw.id}`}
+                    onClick={(e) => handleLink(e, `/pathways/${pw.id}`)}
+                    className="group flex flex-col justify-between rounded-lg border border-[var(--med-border)] bg-white p-3 no-underline hover:border-[var(--med-green)]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-editorial text-sm font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
+                        <HighlightText text={pw.t} terms={terms} />
+                      </span>
+                      {pw.sg && (
+                        <Scissors className="h-3.5 w-3.5 shrink-0 text-[var(--med-green)]" aria-hidden="true" />
+                      )}
+                    </div>
+                    <span className="mt-1.5 text-[11px] text-[var(--med-muted)]">
+                      {pw.sp}
+                      {pw.pr ? ` · ${pw.pr}` : pw.st ? ` · ${pw.st}` : ''}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {results.length === 0 && pathwayMatches.length === 0 && !loadingFulltext ? (
             <div className="rounded-xl border border-[var(--med-border)] bg-white p-8 text-sm text-[var(--med-muted)]">
               <p className="m-0">
                 未找到与当前关键词完全匹配的条目。可尝试减少组合词数量、核对常见临床简称，或改用下方的身体部位导览。
@@ -726,6 +792,75 @@ export function HomePage({
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* SECTION 3.5: NHC 2019 Clinical & Surgical Pathways Highlight */}
+          {pathwaysCatalog && (
+            <section className="rounded-xl border border-[var(--med-border)] bg-white p-5 sm:p-7">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--med-border)] pb-4">
+                <div>
+                  <h2 className="m-0 flex items-center gap-2 font-editorial text-2xl font-semibold text-[var(--med-ink)]">
+                    <ClipboardList className="h-5 w-5 text-[var(--med-green)]" aria-hidden="true" />
+                    <span>临床与手术路径</span>
+                  </h2>
+                  <p className="mt-1 mb-0 text-sm text-[var(--med-muted)]">
+                    对照国家卫生健康委发布的常见病种住院与手术路径，快速查看术前评估、手术日流程、住院医嘱与出院标准
+                  </p>
+                </div>
+                <a
+                  href="/pathways"
+                  onClick={(e) => handleLink(e, '/pathways')}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--med-green)] no-underline hover:underline"
+                >
+                  <span>进入临床与手术路径库</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {pathwaysCatalog.specialties.slice(0, 8).map((sp) => (
+                  <a
+                    key={sp.name}
+                    href={`/pathways?specialty=${encodeURIComponent(sp.name)}`}
+                    onClick={(e) =>
+                      handleLink(e, `/pathways?specialty=${encodeURIComponent(sp.name)}`)
+                    }
+                    className="group flex items-center justify-between rounded-lg border border-[var(--med-border)] bg-[var(--med-paper)] px-4 py-3 no-underline transition-colors hover:border-[var(--med-green)]"
+                  >
+                    <div>
+                      <span className="block font-editorial text-sm font-semibold text-[var(--med-ink)] group-hover:text-[var(--med-green)]">
+                        {sp.name}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--med-muted)]">
+                        含 {sp.surgicalCount} 项手术与操作路径
+                      </span>
+                    </div>
+                    <span className="font-mono-tab shrink-0 rounded bg-white px-2 py-0.5 text-[11px] text-[var(--med-muted)]">
+                      {sp.count} 项
+                    </span>
+                  </a>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-[var(--med-muted)]">常见手术与住院示例：</span>
+                {[2149, 2195, 2073, 2131, 2061, 2248].map((sampleId) => {
+                  const pw = pathwaysCatalog.pathways.find((x) => x.id === sampleId);
+                  if (!pw) return null;
+                  return (
+                    <a
+                      key={pw.id}
+                      href={`/pathways/${pw.id}`}
+                      onClick={(e) => handleLink(e, `/pathways/${pw.id}`)}
+                      className="med-chip inline-flex items-center gap-1 rounded border border-[var(--med-border)] bg-white px-2.5 py-0.5 text-xs text-[var(--med-ink-soft)] no-underline hover:border-[var(--med-green)] hover:text-[var(--med-green)]"
+                    >
+                      <Scissors className="h-3 w-3 text-[var(--med-green)]" aria-hidden="true" />
+                      <span>{pw.t}</span>
+                    </a>
+                  );
+                })}
               </div>
             </section>
           )}

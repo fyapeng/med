@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 const ORIGIN = 'https://med.sencium.org';
 const template = await readFile('dist/index.html', 'utf8');
 const catalog = JSON.parse(await readFile('public/data/catalog.json', 'utf8'));
+const pwCatalog = JSON.parse(await readFile('public/data/pathways-catalog.json', 'utf8'));
 
 const esc = (v) =>
   String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
@@ -33,6 +34,7 @@ function injectRoute(html, { title, description, canonical, heading, navLinks, j
 
 const topNavLinks = [
   ['/', '申椿诊疗手册 · Sencium Medical Manual'],
+  ['/pathways', '临床与手术路径'],
   ['/appendices', '实验室正常参考值与医学换算'],
   ...catalog.chapters.map((c) => [`/chapters/${c.id}`, c.title]),
 ];
@@ -42,14 +44,38 @@ await writeFile(
   'dist/index.html',
   injectRoute(template, {
     title: '申椿诊疗手册 · Sencium Medical Manual',
-    description: '整理常见疾病的症状体征、检查诊断与常规治疗参考，附实验室正常参考值与医学换算检索。',
+    description: '整理常见疾病的症状体征、检查诊断与常规治疗参考，附临床与手术路径及实验室正常参考值检索。',
     canonical: `${ORIGIN}/`,
     heading: '申椿诊疗手册 · Sencium Medical Manual',
     navLinks: topNavLinks,
   })
 );
 
-const urls = [`${ORIGIN}/`, `${ORIGIN}/appendices`];
+const urls = [`${ORIGIN}/`, `${ORIGIN}/pathways`, `${ORIGIN}/appendices`];
+
+// 2. Pathways directory route
+await mkdir('dist/pathways', { recursive: true });
+await writeFile(
+  'dist/pathways/index.html',
+  injectRoute(template, {
+    title: '临床与手术路径 · 申椿诊疗手册 · Sencium Medical Manual',
+    description: '常见病种住院与外科手术临床路径，整理适用对象、术前准备、手术日处理、抗菌药物及出院标准。',
+    canonical: `${ORIGIN}/pathways`,
+    heading: '临床与手术路径',
+    navLinks: [
+      ['/', '申椿诊疗手册'],
+      ...pwCatalog.pathways.slice(0, 60).map((pw) => [`/pathways/${pw.id}`, `${pw.t}临床路径`]),
+    ],
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      url: `${ORIGIN}/pathways`,
+      name: '临床与手术路径 · 申椿诊疗手册',
+      inLanguage: 'zh-CN',
+      publisher: { '@id': 'https://sencium.org/#organization' },
+    },
+  })
+);
 
 // 2. Appendices route
 await mkdir('dist/appendices', { recursive: true });
@@ -102,9 +128,12 @@ for (const ch of catalog.chapters) {
   );
 }
 
-// 4. Add topic URLs to sitemap.xml and emit robots.txt
+// 4. Add topic & clinical pathway URLs to sitemap.xml and emit robots.txt
 for (const t of catalog.topics) {
   urls.push(`${ORIGIN}/topics/${t.id}`);
+}
+for (const pw of pwCatalog.pathways) {
+  urls.push(`${ORIGIN}/pathways/${pw.id}`);
 }
 
 await writeFile(

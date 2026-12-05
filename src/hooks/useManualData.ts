@@ -6,6 +6,8 @@ import type {
   ChapterBundle,
   FulltextRecord,
   ManualCatalog,
+  PathwayCatalog,
+  PathwayDetail,
 } from '../types/manual';
 
 let catalogPromise: Promise<ManualCatalog> | null = null;
@@ -13,6 +15,8 @@ const chapterCache = new Map<string, Promise<ChapterBundle>>();
 let fulltextPromise: Promise<FulltextRecord[]> | null = null;
 let appendicesPromise: Promise<AppendixDetail[]> | null = null;
 let atlasPromise: Promise<AnatomyAtlas> | null = null;
+let pathwaysCatalogPromise: Promise<PathwayCatalog> | null = null;
+let pathwaysBundlePromise: Promise<PathwayDetail[]> | null = null;
 const svgCache = new Map<AnatomyView, Promise<string>>();
 
 export function fetchCatalog(): Promise<ManualCatalog> {
@@ -186,4 +190,70 @@ export function useAnatomySvg(view: AnatomyView) {
   }, [view]);
 
   return { svgMarkup, error };
+}
+
+export function fetchPathwaysCatalog(): Promise<PathwayCatalog> {
+  if (!pathwaysCatalogPromise) {
+    pathwaysCatalogPromise = fetch('/data/pathways-catalog.json').then((r) => {
+      if (!r.ok) throw new Error(`Pathways catalog HTTP ${r.status}`);
+      return r.json();
+    });
+  }
+  return pathwaysCatalogPromise;
+}
+
+export function fetchPathwaysBundle(): Promise<PathwayDetail[]> {
+  if (!pathwaysBundlePromise) {
+    pathwaysBundlePromise = fetch('/data/pathways.json').then((r) => {
+      if (!r.ok) throw new Error(`Pathways HTTP ${r.status}`);
+      return r.json();
+    });
+  }
+  return pathwaysBundlePromise;
+}
+
+export function usePathwaysCatalog() {
+  const [catalog, setCatalog] = useState<PathwayCatalog | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPathwaysCatalog()
+      .then((data) => {
+        if (alive) setCatalog(data);
+      })
+      .catch((err) => {
+        if (alive) setError(String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return { catalog, error };
+}
+
+export function usePathwayDetail(id: number) {
+  const [pathway, setPathway] = useState<PathwayDetail | null>(null);
+  const [allPathways, setAllPathways] = useState<PathwayDetail[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPathwaysBundle()
+      .then((list) => {
+        if (alive) {
+          setAllPathways(list);
+          setPathway(list.find((p) => p.id === id) || null);
+        }
+      })
+      .catch((err) => {
+        if (alive) setError(String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  return { pathway, allPathways, error };
 }
