@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Compass } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Compass, X, ZoomIn } from 'lucide-react';
 import { useAnatomyAtlas, useCatalog, useChapterBundle } from '../hooks/useManualData';
 import type { AnatomyRegion, TopicDetail } from '../types/manual';
 import { HighlightText } from './HomePage';
@@ -30,10 +30,28 @@ export function TopicPage({
   const { catalog } = useCatalog();
   const { atlas } = useAnatomyAtlas();
   const [selectedPhase, setSelectedPhase] = useState(initialPhase);
+  const [zoomedFigure, setZoomedFigure] = useState<{
+    src: string;
+    caption: string;
+    legend?: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const zoomDialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
     setSelectedPhase(initialPhase);
   }, [topicId, initialPhase]);
+
+  useEffect(() => {
+    const dlg = zoomDialogRef.current;
+    if (!dlg) return;
+    if (zoomedFigure && !dlg.open) {
+      dlg.showModal();
+    } else if (!zoomedFigure && dlg.open) {
+      dlg.close();
+    }
+  }, [zoomedFigure]);
 
   const topicMeta = useMemo(
     () => catalog?.topics.find((t) => t.id === topicId) || null,
@@ -268,6 +286,63 @@ export function TopicPage({
                       </p>
                     );
                   }
+                  if (blk.type === 'figure') {
+                    return (
+                      <figure key={bIdx} className="med-figure">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomedFigure({
+                              src: blk.src,
+                              caption: blk.caption,
+                              legend: blk.legend,
+                              width: blk.width,
+                              height: blk.height,
+                            })
+                          }
+                          aria-label={`放大查看 ${blk.caption}`}
+                          className="med-figure-trigger group"
+                        >
+                          <img
+                            src={blk.src}
+                            alt={blk.caption}
+                            width={blk.width}
+                            height={blk.height}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </button>
+                        <figcaption className="med-figure-cap">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <span className="font-medium text-[var(--med-ink)]">
+                              <HighlightText text={blk.caption} terms={terms} />
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setZoomedFigure({
+                                  src: blk.src,
+                                  caption: blk.caption,
+                                  legend: blk.legend,
+                                  width: blk.width,
+                                  height: blk.height,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs text-[var(--med-green)] hover:underline cursor-pointer"
+                            >
+                              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>查看大图</span>
+                            </button>
+                          </div>
+                          {blk.legend && (
+                            <p className="mt-1.5 mb-0 text-xs leading-[1.65] text-[var(--med-muted)]">
+                              <HighlightText text={blk.legend} terms={terms} />
+                            </p>
+                          )}
+                        </figcaption>
+                      </figure>
+                    );
+                  }
                   if (blk.type === 'ul') {
                     return (
                       <ul key={bIdx}>
@@ -432,6 +507,53 @@ export function TopicPage({
           </div>
         </aside>
       </div>
+
+      {/* Native Modal Lightbox for Clinical Figures */}
+      <dialog
+        ref={zoomDialogRef}
+        aria-labelledby="med-figure-dialog-title"
+        onClose={() => setZoomedFigure(null)}
+        onClick={(e) => {
+          if (e.target === zoomDialogRef.current) setZoomedFigure(null);
+        }}
+        className="med-figure-dialog"
+      >
+        {zoomedFigure && (
+          <div className="flex max-h-[92vh] flex-col bg-white">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--med-border)] px-4 py-3">
+              <h2
+                id="med-figure-dialog-title"
+                className="m-0 font-editorial text-base font-semibold text-[var(--med-ink)]"
+              >
+                {zoomedFigure.caption}
+              </h2>
+              <button
+                type="button"
+                aria-label="关闭大图查看"
+                onClick={() => setZoomedFigure(null)}
+                className="med-chip inline-flex items-center gap-1 rounded-md border border-[var(--med-border-strong)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--med-ink-soft)] hover:text-[var(--med-ink)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>关闭</span>
+              </button>
+            </div>
+            <div className="overflow-auto bg-white p-4 text-center">
+              <img
+                src={zoomedFigure.src}
+                alt={zoomedFigure.caption}
+                width={zoomedFigure.width}
+                height={zoomedFigure.height}
+                className="mx-auto max-h-[74vh] w-auto max-w-full object-contain"
+              />
+              {zoomedFigure.legend && (
+                <p className="mx-auto mt-3 mb-0 max-w-2xl text-left text-xs leading-[1.7] text-[var(--med-ink-soft)]">
+                  {zoomedFigure.legend}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
     </main>
   );
 }

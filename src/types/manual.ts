@@ -33,7 +33,15 @@ export interface ManualCatalog {
 export type SectionBlock =
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
-  | { type: 'table'; headers: string[]; rows: string[][] };
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | {
+      type: 'figure';
+      src: string;
+      caption: string;
+      legend?: string;
+      width: number;
+      height: number;
+    };
 
 export interface TopicSection {
   heading: string;
