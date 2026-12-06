@@ -5,9 +5,18 @@ export interface ChapterMeta {
   count: number;
 }
 
+export interface SectionMeta {
+  num: number;
+  ch: string;
+  chNum: number;
+  title: string;
+  leadTopicId: number;
+}
+
 export interface CatalogTopic {
   id: number;
   ch: string;
+  sec: number;
   t: string;
   d: string;
   s: string;
@@ -15,6 +24,7 @@ export interface CatalogTopic {
   p: string[];
   a: string[];
   c: string[];
+  pw?: number;
 }
 
 export interface AppendixMeta {
@@ -26,6 +36,7 @@ export interface AppendixMeta {
 
 export interface ManualCatalog {
   chapters: ChapterMeta[];
+  sections: SectionMeta[];
   topics: CatalogTopic[];
   appendices: AppendixMeta[];
 }
@@ -43,13 +54,28 @@ export type SectionBlock =
       height: number;
     };
 
-export interface PathwayRef {
+export interface EmbeddedPathwaySection {
+  heading: string;
+  stage: string;
+  items: string[];
+}
+
+export interface EmbeddedPathwaySchedule {
+  headers: string[];
+  rows: string[][];
+}
+
+export interface EmbeddedPathway {
   id: number;
   title: string;
   specialty: string;
   isSurgical: boolean;
-  stayDays: string;
   procedure: string;
+  stayDays: string;
+  icd10: string[];
+  icd9cm3: string[];
+  sections: EmbeddedPathwaySection[];
+  schedules: EmbeddedPathwaySchedule[];
 }
 
 export interface TopicSection {
@@ -61,12 +87,15 @@ export interface TopicSection {
 export interface TopicDetail {
   id: number;
   chapterId: string;
+  chapterNum: number;
+  secNum: number;
+  secTitle: string;
   title: string;
   discipline: string;
   aliases: string[];
   codes: string[];
   children: Array<{ id: number; title: string }>;
-  relatedPathways?: PathwayRef[];
+  clinicalPathways?: EmbeddedPathway[];
   sections: TopicSection[];
 }
 
@@ -154,59 +183,4 @@ export interface AnatomyAtlas {
   regions: AnatomyRegion[];
   brainRegions: AnatomyRegion[];
   labPreview: LabPreviewCategory[];
-}
-
-export interface PathwayTopicRef {
-  id: number;
-  title: string;
-  discipline: string;
-}
-
-export interface PathwaySpecialtyMeta {
-  name: string;
-  count: number;
-  surgicalCount: number;
-}
-
-export interface PathwayCatalogItem {
-  id: number;
-  t: string;
-  sp: string;
-  sg: boolean;
-  pr: string;
-  st: string;
-  c10: string[];
-  c9: string[];
-  s: string;
-  rt: PathwayTopicRef[];
-}
-
-export interface PathwayCatalog {
-  specialties: PathwaySpecialtyMeta[];
-  pathways: PathwayCatalogItem[];
-}
-
-export interface PathwaySection {
-  heading: string;
-  stage: string;
-  items: string[];
-}
-
-export interface PathwayScheduleTable {
-  headers: string[];
-  rows: string[][];
-}
-
-export interface PathwayDetail {
-  id: number;
-  title: string;
-  specialty: string;
-  isSurgical: boolean;
-  procedure: string;
-  stayDays: string;
-  icd10: string[];
-  icd9cm3: string[];
-  relatedTopics: PathwayTopicRef[];
-  sections: PathwaySection[];
-  schedules: PathwayScheduleTable[];
 }

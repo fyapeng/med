@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, BookMarked, ClipboardList, FlaskConical, Search, Stethoscope } from 'lucide-react';
+import { Activity, BookMarked, FlaskConical, Search, Stethoscope } from 'lucide-react';
 import { SenciumMark } from './SenciumMark';
 
 interface MedHeaderProps {
@@ -77,18 +77,6 @@ export function MedHeader({
               <span>临床分科</span>
             </a>
             <a
-              href="/pathways"
-              onClick={(e) => handleLink(e, '/pathways')}
-              className={`inline-flex items-center gap-1.5 no-underline transition-colors ${
-                currentPath.startsWith('/pathways')
-                  ? 'font-medium text-[var(--med-green)]'
-                  : 'text-[var(--med-muted)] hover:text-[var(--med-ink)]'
-              }`}
-            >
-              <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>临床与手术路径</span>
-            </a>
-            <a
               href="/appendices"
               onClick={(e) => handleLink(e, '/appendices')}
               className={`inline-flex items-center gap-1.5 no-underline transition-colors ${
@@ -159,17 +147,6 @@ export function MedHeader({
           className="shrink-0 text-[var(--med-muted)] no-underline"
         >
           临床分科
-        </a>
-        <a
-          href="/pathways"
-          onClick={(e) => handleLink(e, '/pathways')}
-          className={`shrink-0 no-underline ${
-            currentPath.startsWith('/pathways')
-              ? 'font-medium text-[var(--med-green)]'
-              : 'text-[var(--med-muted)]'
-          }`}
-        >
-          临床与手术路径
         </a>
         <a
           href="/appendices"
