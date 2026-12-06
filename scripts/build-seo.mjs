@@ -56,7 +56,7 @@ await mkdir('dist/appendices', { recursive: true });
 await writeFile(
   'dist/appendices/index.html',
   injectRoute(template, {
-    title: '实验室正常参考值与医学换算 · 申椿诊疗手册 · Sencium Medical Manual',
+    title: '化验参考值 · Sencium Medical Manual',
     description: '血液、血浆、血清、尿液、脑脊液正常参考值及公制与温标换算表。',
     canonical: `${ORIGIN}/appendices`,
     heading: '实验室正常参考值与医学换算',
@@ -82,7 +82,7 @@ for (const ch of catalog.chapters) {
   await writeFile(
     outPath,
     injectRoute(template, {
-      title: `第 ${ch.num} 章 · ${ch.title} · 申椿诊疗手册 · Sencium Medical Manual`,
+      title: `第 ${ch.num} 章 ${ch.title} · 申椿诊疗手册`,
       description: `第 ${ch.num} 章 ${ch.title}临床参考条目目录，检索常见症状体征、检查诊断、治疗处理及临床路径。`,
       canonical,
       heading: `第 ${ch.num} 章 · ${ch.title}`,

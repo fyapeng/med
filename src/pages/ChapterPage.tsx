@@ -23,7 +23,7 @@ export function ChapterPage({ chapterId, onNavigate }: ChapterPageProps) {
 
   useEffect(() => {
     if (meta || bundle) {
-      document.title = `第 ${chapterNum} 章 · ${chapterTitle} · 申椿诊疗手册 · Sencium Medical Manual`;
+      document.title = `第 ${chapterNum} 章 ${chapterTitle} · 申椿诊疗手册`;
     }
   }, [chapterNum, chapterTitle, meta, bundle]);
 

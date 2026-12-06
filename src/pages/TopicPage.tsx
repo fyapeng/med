@@ -224,7 +224,7 @@ export function TopicPage({
 
   useEffect(() => {
     if (topic) {
-      document.title = `${topic.title} · 第 ${topic.chapterNum} 章 第 ${topic.secNum} 节 · 申椿诊疗手册 · Sencium Medical Manual`;
+      document.title = `${topic.title} · 申椿诊疗手册`;
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [topic]);

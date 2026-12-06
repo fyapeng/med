@@ -32,8 +32,8 @@ export function AppendicesPage({
   useEffect(() => {
     if (active) {
       document.title = filterText.trim()
-        ? `${filterText.trim()} · 实验室参考值 · 申椿诊疗手册`
-        : `${active.title} · 申椿诊疗手册 · Sencium Medical Manual`;
+        ? `${filterText.trim()} · 申椿诊疗手册`
+        : `${active.title} · 申椿诊疗手册`;
     }
   }, [active, filterText]);
 
