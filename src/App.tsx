@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MedCommandPalette } from './components/MedCommandPalette';
 import { MedHeader } from './components/MedHeader';
 import { AppendicesPage } from './pages/AppendicesPage';
 import { ChapterPage } from './pages/ChapterPage';
@@ -27,11 +28,23 @@ function parseView(raw: string | null): AnatomyView {
 
 export function App() {
   const [route, setRoute] = useState<RouteState>(() => readLocation());
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     const onPop = () => setRoute(readLocation());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const navigate = useCallback((to: string) => {
@@ -109,19 +122,18 @@ export function App() {
   }, [isHome]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--med-paper)] text-[var(--med-ink)]">
+    <div className="min-h-screen flex flex-col bg-white text-[#1D1D1F]">
       <a
         href="#main-content"
-        className="visually-hidden fixed left-3 top-3 z-50 rounded-md bg-[var(--med-green)] px-3 py-2 text-xs font-medium text-white shadow"
+        className="visually-hidden fixed left-3 top-3 z-50 rounded-full bg-[#1F4E5F] px-3.5 py-2 text-xs font-medium text-white shadow"
       >
         跳至正文内容
       </a>
 
       <MedHeader
         currentPath={route.pathname}
-        initialQuery={query}
         onNavigate={navigate}
-        onQuickSearch={(q) => navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')}
+        onOpenSearch={() => setPaletteOpen(true)}
       />
 
       <div id="main-content" className="flex-1" tabIndex={-1}>
@@ -156,39 +168,46 @@ export function App() {
           />
         )}
         {!isHome && !chapterMatch && !topicMatch && !appendixMatch && (
-          <main className="mx-auto max-w-2xl px-6 py-24 text-center">
-            <h1 className="font-editorial text-2xl font-semibold">未找到对应条目</h1>
-            <p className="mt-3 text-sm text-[var(--med-muted)]">
-              请返回申椿诊疗手册首页继续查询。
+          <main className="mx-auto max-w-2xl px-6 py-28 text-center space-y-4">
+            <h1 className="font-editorial text-3xl font-bold tracking-[-0.02em]">页面未找到</h1>
+            <p className="text-[15px] text-[#515154]">
+              该诊疗条目链接可能已变更，你可以返回首页继续查询或按下 ⌘K 快速搜索。
             </p>
-            <div className="mt-6">
+            <div className="pt-2 flex items-center justify-center gap-3">
               <a
                 href="/"
                 onClick={(e) => {
                   e.preventDefault();
                   navigate('/');
                 }}
-                className="inline-block rounded-md bg-[var(--med-green)] px-5 py-2 text-sm font-medium text-white no-underline"
+                className="press-scale inline-block rounded-full bg-[#1D1D1F] px-5 py-2.5 text-sm font-medium text-white no-underline hover:bg-[#333336] transition-colors"
               >
-                返回首页
+                返回诊疗手册首页
               </a>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="press-scale rounded-full bg-[#F5F5F7] px-5 py-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-[#EBEBF0] transition-colors cursor-pointer"
+              >
+                全站快搜
+              </button>
             </div>
           </main>
         )}
       </div>
 
-      <footer className="border-t border-[var(--med-border)] bg-[var(--med-surface)]/55 py-8 text-xs text-[var(--med-muted)]">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 sm:px-8">
+      <footer className="border-t border-black/[0.06] bg-[#F5F5F7] py-10 text-xs text-[#6E6E73]">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex flex-wrap items-baseline gap-2.5">
-            <span className="font-editorial text-sm font-semibold text-[var(--med-ink)]">
+            <span className="font-editorial text-[15px] font-bold text-[#1D1D1F]">
               申椿诊疗手册
             </span>
-            <span className="font-display-en text-sm italic text-[var(--med-muted)]">
+            <span className="font-display-en text-[14px] italic text-[#6E6E73]">
               Sencium Medical Manual
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <a href="https://sencium.org/" className="text-[var(--med-muted)] no-underline hover:text-[var(--med-ink)]">
+          <div className="flex flex-wrap items-center gap-6 text-[13px]">
+            <a href="https://sencium.org/" className="text-[#515154] no-underline hover:text-[#1D1D1F] transition-colors">
               申椿主站
             </a>
             <a
@@ -197,16 +216,22 @@ export function App() {
                 e.preventDefault();
                 navigate('/appendices');
               }}
-              className="text-[var(--med-muted)] no-underline hover:text-[var(--med-ink)]"
+              className="text-[#515154] no-underline hover:text-[#1D1D1F] transition-colors"
             >
               实验室参考值
             </a>
-            <a href="https://bing.sencium.org/" className="text-[var(--med-muted)] no-underline hover:text-[var(--med-ink)]">
-              申椿 · 病
+            <a href="https://life.sencium.org/" className="text-[#515154] no-underline hover:text-[#1D1D1F] transition-colors">
+              申椿生活季刊
             </a>
           </div>
         </div>
       </footer>
+
+      <MedCommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={navigate}
+      />
     </div>
   );
 }

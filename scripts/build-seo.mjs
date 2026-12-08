@@ -42,7 +42,7 @@ await writeFile(
   'dist/index.html',
   injectRoute(template, {
     title: '申椿诊疗手册 · Sencium Medical Manual',
-    description: '整理常见疾病的症状体征、检查诊断、治疗处理及临床路径参考，附实验室正常参考值与医学换算检索。',
+    description: '收录常见疾病的症状表现、检查诊断、常规治疗与临床路径，可查实验室正常参考值与医学换算。',
     canonical: `${ORIGIN}/`,
     heading: '申椿诊疗手册 · Sencium Medical Manual',
     navLinks: topNavLinks,

@@ -1,21 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --med-paper: #f8f8f5;
-  --med-plate: #eef2ef;
-  --med-surface: #f1f2ee;
-  --med-surface-raised: #ffffff;
-  --med-ink: #141615;
-  --med-ink-soft: #3d4340;
-  --med-muted: #646c68;
-  --med-green: #163a2c;
-  --med-teal: #225e49;
-  --med-coral: #c84b31;
-  --med-coral-soft: #fdf5f2;
-  --med-slate: #3d6b7e;
-  --med-border: rgba(20, 22, 21, 0.1);
-  --med-border-strong: rgba(20, 22, 21, 0.22);
+  --med-canvas: #ffffff;
+  --med-subtle: #f5f5f7;
+  --med-plate: #f4f6f7;
+  --med-elevated: #ffffff;
+  --med-ink: #1d1d1f;
+  --med-ink-soft: #515154;
+  --med-muted: #6e6e73;
+  --med-accent: #1f4e5f;
+  --med-accent-hover: #163a47;
+  --med-accent-soft: rgba(31, 78, 95, 0.08);
+  --med-alert: #b91c1c;
+  --med-alert-bg: #fef2f2;
+  --med-alert-ink: #7f1d1d;
+  --med-border: rgba(29, 29, 31, 0.08);
+  --med-border-strong: rgba(29, 29, 31, 0.14);
   --med-target: 24px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @media (pointer: coarse) {
@@ -28,16 +30,18 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 4.5rem;
-    font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background-color: var(--med-paper);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    background-color: var(--med-canvas);
     color: var(--med-ink);
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     margin: 0;
     padding: 0;
-    background-color: var(--med-paper);
+    background-color: var(--med-canvas);
     color: var(--med-ink);
+    caret-color: var(--med-accent);
     overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
   }
@@ -53,14 +57,26 @@
     text-wrap: pretty;
   }
 
-  :where(a:any-link, button, input, [tabindex="0"]):focus-visible {
-    outline: 2.5px solid var(--med-green);
-    outline-offset: 2px;
+  :where(a:any-link, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--med-accent);
+    outline-offset: 3px;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }
 
 .font-editorial {
   font-family: "Noto Serif SC", "Songti SC", "Source Han Serif SC", Georgia, serif;
+  font-feature-settings: "palt" 1;
 }
 
 .font-display-en {
@@ -70,6 +86,14 @@
 .font-mono-tab {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+.press-scale {
+  transition: transform 140ms var(--ease-out);
+}
+
+.press-scale:active {
+  transform: scale(0.97);
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -89,6 +113,7 @@
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
   border-bottom: 1px solid var(--med-border);
   gap: 0.25rem;
@@ -101,6 +126,7 @@
 .med-tab {
   position: relative;
   flex: none;
+  scroll-snap-align: start;
   min-block-size: max(38px, var(--med-target));
   padding: 0.5rem 0.9rem;
   font-size: 0.875rem;
@@ -109,7 +135,7 @@
   border: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.16s ease;
+  transition: color 150ms var(--ease-out);
 }
 
 .med-tab:hover {
@@ -117,14 +143,14 @@
 }
 
 .med-tab[aria-selected="true"] {
-  color: var(--med-green);
+  color: var(--med-accent);
 }
 
 .med-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  border-block-end: 2.5px solid var(--med-green);
+  border-block-end: 2px solid var(--med-accent);
 }
 
 /* Touch-safe interactive control chips */
@@ -134,7 +160,7 @@
   align-items: center;
 }
 
-/* Anatomical Specimen SVG Interactive Styling */
+/* Anatomical Specimen SVG Interactive Styling — Clinical Slate-Teal Selection */
 .med-anatomy-svg {
   width: 100%;
   height: 100%;
@@ -151,164 +177,191 @@
 .med-anatomy-svg #LAYER_OUTLINE circle,
 .med-anatomy-svg #LAYER_OUTLINE ellipse,
 .med-anatomy-svg #LAYER_OUTLINE polygon {
-  fill: #cfd8d3 !important;
+  fill: #d5dce0 !important;
   fill-opacity: 0.45 !important;
-  stroke: #7a8680 !important;
+  stroke: #8a969c !important;
   stroke-width: 0.24 !important;
 }
 
 .med-anatomy-svg .med-systemic-shape {
-  fill: var(--med-teal);
+  fill: var(--med-accent);
   fill-opacity: 0;
   stroke: none;
   pointer-events: none;
-  transition: fill 0.18s ease, fill-opacity 0.18s ease;
+  transition: fill 160ms var(--ease-out), fill-opacity 160ms var(--ease-out);
 }
 
 .med-anatomy-svg .med-systemic-shape[data-state="hovered"],
 .med-anatomy-svg .med-systemic-shape[data-state="system-match"] {
-  fill: var(--med-slate);
+  fill: var(--med-accent);
   fill-opacity: 0.14;
 }
 
 .med-anatomy-svg .med-systemic-shape[data-state="selected"] {
-  fill: var(--med-coral);
-  fill-opacity: 0.2;
+  fill: var(--med-accent);
+  fill-opacity: 0.22;
 }
 
 .med-anatomy-svg .med-organ-shape {
-  fill: #245d48;
-  fill-opacity: 0.2;
-  stroke: #325445;
+  fill: var(--med-accent);
+  fill-opacity: 0.14;
+  stroke: #3f6370;
   stroke-width: 0.22;
   cursor: pointer;
-  transition: fill 0.16s ease, fill-opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+  transition: fill 150ms var(--ease-out), fill-opacity 150ms var(--ease-out), stroke 150ms var(--ease-out), stroke-width 150ms var(--ease-out);
 }
 
 .med-anatomy-svg .med-organ-shape[data-state="dimmed"] {
-  fill: #7d8b85;
+  fill: #8d99a0;
   fill-opacity: 0.08;
-  stroke: #7a8680;
+  stroke: #8a969c;
   stroke-opacity: 0.35;
 }
 
 .med-anatomy-svg .med-organ-shape[data-state="system-match"] {
-  fill: var(--med-teal);
-  fill-opacity: 0.36;
-  stroke: var(--med-green);
+  fill: var(--med-accent);
+  fill-opacity: 0.30;
+  stroke: var(--med-accent);
   stroke-width: 0.32;
 }
 
 .med-anatomy-svg .med-organ-shape[data-state="hovered"] {
-  fill: var(--med-slate);
-  fill-opacity: 0.52;
-  stroke: #224656;
+  fill: var(--med-accent);
+  fill-opacity: 0.46;
+  stroke: var(--med-accent-hover);
   stroke-width: 0.42;
 }
 
 .med-anatomy-svg .med-organ-shape[data-state="selected"] {
-  fill: var(--med-coral);
-  fill-opacity: 0.72;
-  stroke: #8a2814;
+  fill: var(--med-accent);
+  fill-opacity: 0.78;
+  stroke: #12333f;
   stroke-width: 0.55;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .med-tab,
-  .med-anatomy-svg .med-systemic-shape,
-  .med-anatomy-svg .med-organ-shape {
-    transition: none;
-  }
 }
 
 /* Clinical Reader Typography & Booktabs Tables */
 .med-prose {
   font-size: 1.03rem;
-  line-height: 1.88;
-  color: var(--med-ink-soft);
+  line-height: 1.9;
+  color: #262629;
 }
 
 .med-prose p {
-  margin: 0 0 1rem;
+  margin: 0 0 1.05rem;
   overflow-wrap: break-word;
 }
 
 .med-prose ul {
-  margin: 0.75rem 0 1.25rem;
+  margin: 0.75rem 0 1.35rem;
   padding-left: 1.35rem;
   list-style: disc;
 }
 
 .med-prose li {
-  margin: 0.35rem 0;
-  line-height: 1.78;
+  margin: 0.4rem 0;
+  line-height: 1.8;
+}
+
+.med-prose li::marker {
+  color: var(--med-accent);
 }
 
 .med-prose mark,
 mark {
-  background-color: rgba(217, 160, 72, 0.28);
+  background-color: rgba(31, 78, 95, 0.14);
   color: var(--med-ink);
-  padding: 0.05em 0.22em;
-  border-radius: 3px;
+  padding: 0.06em 0.24em;
+  border-radius: 4px;
 }
 
 .med-table-wrap {
-  margin: 1.4rem 0;
+  margin: 1.5rem 0;
   overflow-x: auto;
-  border: 1px solid var(--med-border);
-  border-radius: 8px;
-  background-color: var(--med-surface-raised);
+  background-color: var(--med-elevated);
+  border-top: 1.5px solid rgba(29, 29, 31, 0.2);
+  border-bottom: 1.5px solid rgba(29, 29, 31, 0.2);
 }
 
 .med-table-wrap table {
   width: 100%;
   min-width: 28rem;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.91rem;
-  line-height: 1.6;
+  line-height: 1.62;
 }
 
 .med-table-wrap thead th {
-  background-color: #ebf1ed;
-  color: var(--med-green);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--med-canvas);
+  color: var(--med-ink);
   font-weight: 600;
+  font-size: 0.82rem;
   text-align: left;
-  padding: 0.65rem 0.85rem;
-  border-bottom: 1.5px solid rgba(22, 58, 44, 0.26);
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid rgba(29, 29, 31, 0.16);
   white-space: nowrap;
 }
 
 .med-table-wrap tbody td {
-  padding: 0.6rem 0.85rem;
+  padding: 0.7rem 0.9rem;
   border-bottom: 1px solid var(--med-border);
   vertical-align: top;
   white-space: pre-line;
+  color: var(--med-ink-soft);
 }
 
 .med-table-wrap tbody tr:last-child td {
   border-bottom: none;
 }
 
-.med-table-wrap tbody tr:nth-child(even) {
-  background-color: rgba(241, 242, 238, 0.5);
+.med-table-wrap tbody tr:hover td {
+  background-color: rgba(245, 245, 247, 0.65);
+}
+
+.med-table-footnotes {
+  border-top: 1px solid var(--med-border);
+  background-color: var(--med-subtle);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--med-muted);
+}
+
+.med-table-footnotes p {
+  margin: 0.2rem 0;
+}
+
+.med-pathway-schedule th:first-child,
+.med-pathway-schedule td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 7.5rem;
+  font-weight: 600;
+  color: var(--med-accent);
+  background-color: var(--med-canvas);
+  border-right: 1px solid var(--med-border);
+}
+
+.med-pathway-schedule thead th:first-child {
+  z-index: 2;
 }
 
 /* Inline Clinical Illustrations & Zoom Dialog */
 .med-figure {
-  margin: 1.5rem 0;
-  border: 1px solid var(--med-border);
-  border-radius: 10px;
-  background-color: var(--med-surface-raised);
+  margin: 1.75rem 0;
+  border-radius: 16px;
+  background-color: var(--med-subtle);
   overflow: hidden;
 }
 
 .med-figure-trigger {
   display: block;
   width: 100%;
-  padding: 0.9rem;
+  padding: 1.15rem;
   background: #ffffff;
   border: none;
   border-bottom: 1px solid var(--med-border);
@@ -327,8 +380,8 @@ mark {
 }
 
 .med-figure-cap {
-  padding: 0.75rem 1rem;
-  background-color: rgba(241, 242, 238, 0.55);
+  padding: 0.85rem 1.1rem;
+  background-color: var(--med-subtle);
   font-size: 0.85rem;
   line-height: 1.65;
   color: var(--med-ink-soft);
@@ -339,37 +392,48 @@ mark {
   max-height: 92vh;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--med-border-strong);
-  border-radius: 12px;
+  border: none;
+  border-radius: 18px;
   background: #ffffff;
   color: var(--med-ink);
-  box-shadow: 0 24px 64px rgba(20, 22, 21, 0.28);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
   overflow: hidden;
 }
 
 .med-figure-dialog::backdrop {
-  background: rgba(20, 22, 21, 0.65);
-  backdrop-filter: blur(2px);
+  background: rgba(11, 12, 14, 0.58);
+  backdrop-filter: blur(4px);
 }
 
-.med-table-footnotes {
-  border-top: 1px solid var(--med-border);
-  background-color: rgba(241, 242, 238, 0.45);
-  padding: 0.65rem 0.9rem;
-  font-size: 0.78rem;
-  line-height: 1.65;
-  color: var(--med-muted);
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-.med-table-footnotes p {
-  margin: 0.2rem 0;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.med-pathway-schedule th:first-child,
-.med-pathway-schedule td:first-child {
-  min-width: 7.25rem;
-  font-weight: 600;
-  color: var(--med-green);
-  background-color: rgba(235, 241, 237, 0.42);
+::-webkit-scrollbar-thumb {
+  background: rgba(29, 29, 31, 0.16);
+  border-radius: 999px;
 }
 
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(29, 29, 31, 0.30);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .press-scale:active {
+    transform: none;
+  }
+  .med-tab,
+  .med-anatomy-svg .med-systemic-shape,
+  .med-anatomy-svg .med-organ-shape {
+    transition: none;
+  }
+}
