@@ -110,6 +110,12 @@ export function App() {
     }
   }, [route.pathname]);
 
+  useEffect(() => {
+    const canonical = new URL(route.pathname, 'https://med.sencium.org').href;
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonical);
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonical);
+  }, [route.pathname]);
+
   const chapterMatch = route.pathname.match(/^\/chapters\/(ch-\d{2})$/i);
   const topicMatch = route.pathname.match(/^\/topics\/(\d+)$/i);
   const appendixMatch = route.pathname.match(/^\/appendices(?:\/(\d+))?$/i);

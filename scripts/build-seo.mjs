@@ -20,7 +20,7 @@ function injectRoute(html, { title, description, canonical, heading, navLinks, j
   if (jsonLd) {
     out = out.replace(
       /<script type="application\/ld\+json">[\s\S]*?<\/script>/i,
-      () => `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`
+      () => `<script type="application/ld+json">${JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}</script>`
     );
   }
 
@@ -52,9 +52,9 @@ await writeFile(
 const urls = [`${ORIGIN}/`, `${ORIGIN}/appendices`];
 
 // 2. Appendices route
-await mkdir('dist/appendices', { recursive: true });
+
 await writeFile(
-  'dist/appendices/index.html',
+  'dist/appendices.html',
   injectRoute(template, {
     title: '化验参考值 · Sencium Medical Manual',
     description: '血液、血浆、血清、尿液、脑脊液正常参考值及公制与温标换算表。',
@@ -77,7 +77,7 @@ for (const ch of catalog.chapters) {
   const canonical = `${ORIGIN}/chapters/${ch.id}`;
   urls.push(canonical);
   const chTopics = catalog.topics.filter((t) => t.ch === ch.id);
-  const outPath = join('dist', 'chapters', ch.id, 'index.html');
+  const outPath = join('dist', 'chapters', ch.id + '.html');
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(
     outPath,
@@ -88,7 +88,7 @@ for (const ch of catalog.chapters) {
       heading: `第 ${ch.num} 章 · ${ch.title}`,
       navLinks: [
         ['/', '申椿诊疗手册'],
-        ...chTopics.slice(0, 60).map((t) => [`/topics/${t.id}`, t.t]),
+        ...chTopics.map((t) => [`/topics/${t.id}`, t.t]),
       ],
       jsonLd: {
         '@context': 'https://schema.org',
@@ -102,11 +102,28 @@ for (const ch of catalog.chapters) {
   );
 }
 
-// 4. Add topic URLs to sitemap.xml and emit robots.txt
+// Generate a distinct initial document at each extensionless Pages URL.
+await mkdir('dist/topics', { recursive: true });
+const chapters = new Map(catalog.chapters.map(ch => [ch.id, ch]));
 for (const t of catalog.topics) {
-  urls.push(`${ORIGIN}/topics/${t.id}`);
+  const chapter = chapters.get(t.ch);
+  const canonical = `${ORIGIN}/topics/${t.id}`;
+  const title = `${t.t} · ${chapter.title} · 申椿诊疗手册`;
+  const description = t.s || [t.t, t.d, ...t.h].filter(Boolean).join(' · ');
+  const html = injectRoute(template, {
+    title, description, canonical, heading: t.t,
+    navLinks: [['/', '申椿诊疗手册'], [`/chapters/${t.ch}`, chapter.title]],
+    jsonLd: {
+      '@context': 'https://schema.org', '@type': 'MedicalWebPage',
+      name: title, url: canonical, description, inLanguage: 'zh-CN',
+      isPartOf: { '@id': `${ORIGIN}/chapters/${t.ch}` },
+    },
+  });
+  await writeFile(join('dist', 'topics', t.id + '.html'), html);
+  urls.push(canonical);
 }
 
+if (new Set(urls).size !== urls.length) throw new Error('Duplicate canonical URL');
 await writeFile(
   'dist/sitemap.xml',
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
