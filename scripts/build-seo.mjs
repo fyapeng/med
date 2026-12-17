@@ -8,7 +8,7 @@ const catalog = JSON.parse(await readFile('public/data/catalog.json', 'utf8'));
 const esc = (v) =>
   String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 
-function injectRoute(html, { title, description, canonical, heading, navLinks, jsonLd }) {
+function injectRoute(html, { title, description, canonical, heading, navLinks, body, jsonLd }) {
   let out = html
     .replace(/<title>.*?<\/title>/s, () => `<title>${esc(title)}</title>`)
     .replace(/(<meta\s+name="description"\s+content=")[^"]*/i, (_, a) => a + esc(description))
@@ -24,7 +24,7 @@ function injectRoute(html, { title, description, canonical, heading, navLinks, j
     );
   }
 
-  const crawlBlock = `<main class="sr-only"><h1>${esc(heading)}</h1><p>${esc(description)}</p><nav>${navLinks
+  const crawlBlock = `<main class="manual-document"><h1>${esc(heading)}</h1>${body || '<p>'+esc(description)+'</p>'}<nav>${navLinks
     .map(([href, label]) => `<a href="${esc(href)}">${esc(label)}</a>`)
     .join('')}</nav></main>`;
   out = out.replace('<div id="root"></div>', () => `<div id="root">${crawlBlock}</div>`);
@@ -105,14 +105,45 @@ for (const ch of catalog.chapters) {
 // Generate a distinct initial document at each extensionless Pages URL.
 await mkdir('dist/topics', { recursive: true });
 const chapters = new Map(catalog.chapters.map(ch => [ch.id, ch]));
+// Use the same chapter files as the interactive reader. No separate crawler markup.
+const details = new Map();
+for (const ch of catalog.chapters) {
+  const file = JSON.parse(await readFile(join('public/data/chapters', ch.id + '.json'), 'utf8'));
+  for (const item of file.topics) details.set(String(item.id), item);
+}
+function renderBlock(b) {
+  const cells = (items, tag) => items.map(i => '<'+tag+'>'+esc(i)+'</'+tag+'>').join('');
+  switch (b.type) {
+    case 'p': return '<p>'+esc(b.text)+'</p>';
+    case 'ul': return '<ul>'+cells(b.items,'li')+'</ul>';
+    case 'figure':
+      if (!b.src.startsWith('/figures/')) throw Error('Unexpected figure source');
+      return `<figure><img loading="lazy" src="${esc(b.src)}" alt="${esc(b.caption)}"><figcaption>${esc(b.caption)} ${esc(b.legend || '')}</figcaption></figure>`;
+    case 'table':
+      return '<div class="scroll-table"><table><thead><tr>'+cells(b.headers,'th')+'</tr></thead><tbody>'+
+        b.rows.map(r => '<tr>'+cells(r,'td')+'</tr>').join('')+'</tbody></table></div>'+cells(b.footnotes || [],'p');
+    default: throw Error('Unexpected block: '+b.type);
+  }
+}
 for (const t of catalog.topics) {
   const chapter = chapters.get(t.ch);
   const canonical = `${ORIGIN}/topics/${t.id}`;
   const title = `${t.t} · ${chapter.title} · 申椿诊疗手册`;
-  const description = t.s || [t.t, t.d, ...t.h].filter(Boolean).join(' · ');
+  const detail = details.get(String(t.id));
+  if (!detail || detail.chapterId !== t.ch) throw Error('Topic mismatch: '+t.id);
+  const children = detail.children.map(c => ['/topics/'+c.id, c.title]);
+  if (children.some(([href]) => !details.has(href.split('/').pop()))) throw Error('Missing child');
+  const headings = [...new Set([...detail.sections.map(s=>s.heading), ...detail.children.map(c=>c.title)])]
+    .filter(h=>h && h!=='概述' && h!==t.t);
+  const outline = headings.slice(0,5).join('、');
+  const lead = (t.s || '').replace(/\s+/g, ' ').trim();
+  const summary = lead.match(/^.{12,85}?[。！？]/u)?.[0] || (lead.length <= 85 ? lead : '');
+  const description = [summary || t.t+'（'+chapter.title+'）。', outline && outline.length<=100 ? '本条目涵盖'+outline+'。' : '', '申椿诊疗手册，供医学知识查阅。'].join('');
+  const body = '<p>本手册供医学知识查阅，部分资料具有时效性，请以现行指南和医生意见为准。</p>'+
+    detail.sections.map(s => '<section><h2>'+esc(s.heading || '概述')+'</h2>'+s.blocks.map(renderBlock).join('')+'</section>').join('');
   const html = injectRoute(template, {
     title, description, canonical, heading: t.t,
-    navLinks: [['/', '申椿诊疗手册'], [`/chapters/${t.ch}`, chapter.title]],
+    body, navLinks: [['/', '申椿诊疗手册'], [`/chapters/${t.ch}`, chapter.title], ...children],
     jsonLd: {
       '@context': 'https://schema.org', '@type': 'MedicalWebPage',
       name: title, url: canonical, description, inLanguage: 'zh-CN',

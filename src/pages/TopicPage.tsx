@@ -226,7 +226,7 @@ export function TopicPage({
 
   useEffect(() => {
     if (topic) {
-      document.title = `${topic.title} · 申椿诊疗手册`;
+      document.title = `${topic.title} · ${topic.discipline} · 申椿诊疗手册`;
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [topic]);

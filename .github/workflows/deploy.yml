@@ -29,6 +29,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Publish IndexNow verification file
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          [[ "$INDEXNOW_KEY" =~ ^[a-f0-9]{32}$ ]]
+          printf '%s' "$INDEXNOW_KEY" > "dist/$INDEXNOW_KEY.txt"
       - name: Enable Pages single-page routing
         run: rm -f dist/404.html
       - name: Publish to Cloudflare Pages
@@ -36,3 +42,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4.155.0 pages deploy dist --project-name=sencium-med --branch=main --commit-hash="$(git rev-parse HEAD)" --commit-dirty=true
+      - uses: actions/cache@v4
+        with:
+          path: .indexnow
+          key: indexnow-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: indexnow-v1-
+      - name: Notify IndexNow of changed pages
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: node scripts/indexnow.mjs
