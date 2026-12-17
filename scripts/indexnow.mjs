@@ -34,14 +34,18 @@ if(urlList.length){
     await wait(8000);
   }
   if(!ok) throw Error('Published verification file not ready');
-  for(let i=0;i<urlList.length;i+=10000){
+  for(let i=0;i<urlList.length;i+=500){
     const r=await fetch('https://api.indexnow.org/indexnow',{
       method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},
-      body:JSON.stringify({host,key,keyLocation,urlList:urlList.slice(i,i+10000)}),
+      body:JSON.stringify({host,key,keyLocation,urlList:urlList.slice(i,i+500)}),
       signal:AbortSignal.timeout(30000)
     });
-    console.log(host, 'IndexNow HTTP', r.status, 'URLs',urlList.slice(i,i+10000).length);
-    if(![200,202].includes(r.status)) throw Error('Submission not accepted');
+    console.log(host, 'IndexNow HTTP', r.status, 'URLs',urlList.slice(i,i+500).length);
+    if(![200,202].includes(r.status)) {
+      console.log((await r.text()).replaceAll(key,'[redacted]').slice(0,240));
+      throw Error('Submission not accepted');
+    }
+    if(i+500<urlList.length) await wait(2000);
   }
 }
 mkdirSync('.indexnow',{recursive:true});
